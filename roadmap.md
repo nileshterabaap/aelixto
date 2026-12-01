@@ -39,3 +39,7 @@
 - [x] Add an explicit iPhone clipboard handoff and native invitation-link handling.
 - [x] Verify referral rules and web handoff on desktop/mobile.
 - [ ] Verify actual Android/iPhone install-to-follow flows — requires published page and rebuilt phones; iPhone requires copying/allowing paste.
+
+## Selected security findings — December 1
+- [x] Restrict direct chat creation and thumbnail writes, validate waitlist submissions, and restrict photo listings to their owner while retaining public image links; verified live rules and signed-in chat access.
+- [ ] Four shared-content warnings remain active, not ignored: restricting short links, flags, classifications or shared previews requires owner confirmation because these reads support existing app features.

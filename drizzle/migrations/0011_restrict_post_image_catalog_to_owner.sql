@@ -1,0 +1,1 @@
+ALTER POLICY "Public can view post images" ON storage.objects TO authenticated USING (bucket_id = 'posts' AND (storage.foldername(name))[1] = (SELECT auth.uid()::text));
