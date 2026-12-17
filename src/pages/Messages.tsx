@@ -1,6 +1,6 @@
 import { SwipeableView } from "@/components/SwipeableView";
 import { useState, useCallback, useRef } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useCreatePostTrigger } from "@/hooks/useCreatePostTrigger";
@@ -34,6 +34,7 @@ const Messages = () => {
   const { conversations, loading, refetch, deleteConversation, setPinned, setMuted } = useConversations();
   const { user } = useSession();
   const { toast } = useToast();
+  const reduceMotion = useReducedMotion();
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [actionTarget, setActionTarget] = useState<string | null>(null);
   const actionChat = actionTarget ? conversations.find((c) => c.id === actionTarget) ?? null : null;
@@ -145,6 +146,7 @@ const Messages = () => {
             </div>
           ) : (
             <div className="space-y-1">
+              <AnimatePresence initial={false}>
               {conversations.map((conversation, i) => {
                 const hasUnread = conversation.unread_count > 0;
                 const rawContent = conversation.last_message?.content || "";
@@ -173,10 +175,16 @@ const Messages = () => {
 
                 return (
                   <motion.div
+                    layout="position"
                     key={conversation.id}
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: Math.min(i * 0.06, 0.5), ease: [0.4, 0, 0.2, 1] }}
+                    exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.16,
+                      delay: reduceMotion ? 0 : Math.min(i * 0.025, 0.1),
+                      layout: { duration: reduceMotion ? 0 : 0.18, ease: [0.2, 0, 0, 1] },
+                    }}
                     className={`press-in flex items-center gap-4 p-4 rounded-lg cursor-pointer transition-colors hover:bg-accent ${
                       hasUnread ? "bg-accent/50" : ""
                     }`}
@@ -242,6 +250,7 @@ const Messages = () => {
                   </motion.div>
                 );
               })}
+              </AnimatePresence>
             </div>
           )}
         </main>

@@ -5,7 +5,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
 import { preloadEmbedSDKs } from "@/lib/ScriptLoader";
 import { prefetchCoreData } from "@/lib/prefetch";
 import { useGlobalMediaPauseOnNavigate } from "@/hooks/useMediaPauseOnScroll";
@@ -99,7 +98,7 @@ const AnimatedRoutes = () => {
       element: (path: string) => {
         const raw = path.split('/u/')[1] ?? '';
         let username = raw;
-        try { username = decodeURIComponent(raw); } catch {}
+        try { username = decodeURIComponent(raw); } catch { /* Keep the raw username when decoding fails. */ }
         return <UserProfile key={path} usernameOverride={username} />;
       }
     }
@@ -115,9 +114,9 @@ const AnimatedRoutes = () => {
     <>
       {/* Keep-alive routes stay mounted, hidden with display:none */}
       <KeepAliveRoutes keepAliveRoutes={keepAliveRoutes}>
-        {/* Non-keep-alive routes render here with animations */}
-        <AnimatePresence mode="wait" initial={false}>
-          <Routes location={location} key={location.pathname}>
+        {/* Mount the next screen immediately; its short entry motion never
+            waits for an outgoing screen or leaves a blank frame. */}
+        <Routes location={location} key={location.pathname}>
             <Route path="/discover" element={<PageTransition><Discover /></PageTransition>} />
             <Route path="/notifications" element={<PageTransition><Notifications /></PageTransition>} />
             <Route path="/messages" element={<PageTransition><Messages /></PageTransition>} />
@@ -147,8 +146,7 @@ const AnimatedRoutes = () => {
             <Route path="/:username" element={<PageTransition><UserProfile /></PageTransition>} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
-          </Routes>
-        </AnimatePresence>
+        </Routes>
       </KeepAliveRoutes>
       {/* Persistent navigation — lives OUTSIDE PageTransition so it
           stays mounted across route changes and never flickers. */}
