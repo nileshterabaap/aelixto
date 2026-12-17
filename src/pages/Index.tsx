@@ -236,10 +236,10 @@ const Index = () => {
     });
   }, [queryClient, showDemoFeed, user?.id]);
 
-  // Invisible pagination: fetch the next page when the post ~7 items before
-  // the end is still a few screens away, so the new posts (and their images,
-  // warmed by the feed hook) are ready before a fast scroll reaches them.
-  // One observer on that specific post; no loader is ever shown.
+  // Data-friendly invisible pagination: load the next page only when the
+  // user reaches a post ~7 items before the end. Uses an IntersectionObserver
+  // attached to that specific post so nothing fetches until it's actually
+  // needed — and no loader is ever shown.
   const PREFETCH_OFFSET = 7;
   const prefetchTriggerIndex = Math.max(0, displayPosts.length - PREFETCH_OFFSET);
   const prefetchSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -251,7 +251,7 @@ const Index = () => {
       ([entry]) => {
         if (entry.isIntersecting) loadMore();
       },
-      { rootMargin: '2500px 0px', threshold: 0 }
+      { rootMargin: '0px', threshold: 0 }
     );
     observer.observe(el);
     return () => observer.disconnect();

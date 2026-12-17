@@ -74,7 +74,7 @@ function PostCard({ post, onClick, onLongPress }: {
 
   const PinBadge = () =>
     isPinned ? (
-      <div className="absolute top-2 left-2 z-10 grid place-items-center h-7 w-7 rounded-full bg-black/50">
+      <div className="absolute top-2 left-2 z-10 grid place-items-center h-7 w-7 rounded-full bg-black/40 backdrop-blur-sm">
         <Pin className="h-3.5 w-3.5 text-neutral-300 fill-neutral-300" style={{ transform: 'rotate(45deg)' }} />
       </div>
     ) : null;
@@ -205,7 +205,7 @@ function PostCard({ post, onClick, onLongPress }: {
       {/* Play button overlay for videos */}
       {isPlayable && (
         <div className="absolute inset-0 grid place-items-center pointer-events-none">
-          <div className="w-12 h-12 rounded-full bg-black/60 grid place-items-center">
+          <div className="w-12 h-12 rounded-full bg-black/50 backdrop-blur-sm grid place-items-center">
             <div className="w-0 h-0 border-l-[14px] border-l-white border-t-[10px] border-t-transparent border-b-[10px] border-b-transparent ml-1" />
           </div>
         </div>
@@ -254,7 +254,7 @@ export const ProfilePlatformGrid = ({
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) loadMoreRef.current();
       },
-      { rootMargin: "2400px 0px" }
+      { rootMargin: "1200px 0px" }
     );
     io.observe(node);
     return () => io.disconnect();

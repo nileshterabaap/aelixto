@@ -1,5 +1,5 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { ReactNode, useEffect } from "react";
+import { motion } from "framer-motion";
+import { ReactNode, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 interface PageTransitionProps {
@@ -9,34 +9,55 @@ interface PageTransitionProps {
 // Define route order from left to right (based on bottom nav)
 const routeOrder = ["/", "/discover", "/notifications", "/profile", "/messages", "/saved", "/settings"];
 
+// Store previous route index globally
 let previousRouteIndex = 0;
 
 const getRouteIndex = (pathname: string): number => {
-  if (pathname.startsWith("/u/")) return 4;
+  // Handle dynamic routes
+  if (pathname.startsWith("/u/")) return 4; // User profiles after main nav
   if (pathname.startsWith("/post/")) return 4;
   if (pathname.startsWith("/conversation/")) return 5;
-
+  
   const index = routeOrder.indexOf(pathname);
   return index >= 0 ? index : routeOrder.length;
 };
 
 export const PageTransition = ({ children }: PageTransitionProps) => {
   const location = useLocation();
-  const reduceMotion = useReducedMotion();
   const currentIndex = getRouteIndex(location.pathname);
   const direction = currentIndex >= previousRouteIndex ? 1 : -1;
-
+  
   useEffect(() => {
     previousRouteIndex = currentIndex;
   }, [currentIndex]);
 
+  const pageVariants = {
+    initial: {
+      opacity: 0,
+      x: direction * 50,
+    },
+    in: {
+      opacity: 1,
+      x: 0,
+    },
+    out: {
+      opacity: 0,
+    },
+  };
+
+  const pageTransition = {
+    type: "tween" as const,
+    ease: [0.4, 0, 0.2, 1] as const,
+    duration: 0.25,
+  };
+
   return (
     <motion.div
-      initial={reduceMotion ? { opacity: 1 } : { opacity: 0, x: direction * 24 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={reduceMotion
-        ? { duration: 0 }
-        : { type: "tween", ease: [0.2, 0, 0, 1], duration: 0.18 }}
+      initial="initial"
+      animate="in"
+      exit="out"
+      variants={pageVariants}
+      transition={pageTransition}
       className="w-full h-full"
     >
       {children}

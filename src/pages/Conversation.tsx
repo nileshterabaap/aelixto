@@ -3,8 +3,7 @@ import { Capacitor } from "@capacitor/core";
 
 const IS_IOS_NATIVE = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
 import { useParams, useNavigate } from "react-router-dom";
-import { useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowLeft, Send, Copy, Reply, Pencil, Trash2, Check, CheckCheck, ImagePlus, Loader2, Clock, AlertCircle } from "lucide-react";
+import { ArrowLeft, Send, Copy, Reply, Pencil, Trash2, Check, CheckCheck, ImagePlus, Loader2, Clock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SharedPostCard } from "@/components/messages/SharedPostCard";
 import { Input } from "@/components/ui/input";
@@ -16,8 +15,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { dismissChatNotifications } from "@/lib/dismissNativeNotification";
 import { useToast } from "@/hooks/use-toast";
 import { AelixtoLoader } from "@/components/AelixtoLoader";
-import { getChatScrollAction } from "@/lib/chatScroll";
-import { lightTapFeedback } from "@/lib/tapFeedback";
 
 interface ConversationUser {
   username: string;
@@ -99,11 +96,6 @@ const Conversation = () => {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const distanceFromBottom = useRef(0);
-  const knownMessageIds = useRef<Set<string>>(new Set());
-  const [hasNewMessages, setHasNewMessages] = useState(false);
-  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-  const [arrivingMessageIds, setArrivingMessageIds] = useState<Set<string>>(new Set());
-  const reduceMotion = useReducedMotion();
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuTop, setMenuTop] = useState<number | null>(null);
   // Keep the hold menu fully inside the visible area — above the keyboard
@@ -143,51 +135,26 @@ const Conversation = () => {
   }, [conversationId, user]);
 
   useEffect(() => {
-    const addedMessages = messages.filter((message) => !knownMessageIds.current.has(message.id));
-    const action = getChatScrollAction({
-      hasMessages: messages.length > 0,
-      addedSenderIds: addedMessages.map((message) => message.sender_id),
-      currentUserId: user?.id,
-      hasCompletedInitialScroll: didInitialScroll.current,
-      distanceFromBottom: distanceFromBottom.current,
-    });
-    knownMessageIds.current = new Set(messages.map((message) => message.id));
-    if (didInitialScroll.current && addedMessages.length > 0) {
-      setArrivingMessageIds((current) => new Set([...current, ...addedMessages.map((message) => message.id)]));
-    }
-
-    if (action === "preserve") return;
-    if (action === "jump") {
-      // Cached and freshly loaded threads land at the latest message at once.
+    if (!didInitialScroll.current) {
+      if (messages.length === 0) return;
+      // Land at the bottom instantly on open (no visible scroll animation).
       didInitialScroll.current = true;
-      distanceFromBottom.current = 0;
-      setHasNewMessages(false);
-      setShowJumpToLatest(false);
       const jump = () => {
         const el = scrollAreaRef.current;
         if (el) el.scrollTop = el.scrollHeight;
+        messagesEndRef.current?.scrollIntoView({ block: "end" });
       };
       jump();
       requestAnimationFrame(jump);
       window.setTimeout(jump, 60);
       return;
     }
-    if (action === "follow") {
-      scrollToBottom(reduceMotion ? "auto" : "smooth");
-      return;
-    }
-    // Someone reading history stays exactly where they are.
-    setHasNewMessages(true);
-  }, [messages, user?.id, reduceMotion]);
+    scrollToBottom();
+  }, [messages]);
 
-  // Reset per-chat reading state when switching chats.
+  // Reset the instant-jump flag when switching chats
   useEffect(() => {
     didInitialScroll.current = false;
-    knownMessageIds.current = new Set();
-    distanceFromBottom.current = 0;
-    setHasNewMessages(false);
-    setShowJumpToLatest(false);
-    setArrivingMessageIds(new Set());
   }, [conversationId]);
 
   // Opening the chat clears that chat's phone notifications from the shade
@@ -204,11 +171,7 @@ const Conversation = () => {
     const el = scrollAreaRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const onScroll = () => {
-      const distance = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
-      distanceFromBottom.current = distance;
-      const awayFromLatest = distance > 180;
-      setShowJumpToLatest((current) => current === awayFromLatest ? current : awayFromLatest);
-      if (distance <= 40) setHasNewMessages(false);
+      distanceFromBottom.current = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
     };
     let lastHeight = el.clientHeight;
     const ro = new ResizeObserver(() => {
@@ -249,11 +212,8 @@ const Conversation = () => {
     };
   }, [menu.message]);
 
-  const scrollToBottom = (behavior: ScrollBehavior = reduceMotion ? "auto" : "smooth") => {
-    const el = scrollAreaRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
-    else messagesEndRef.current?.scrollIntoView({ behavior });
-    setHasNewMessages(false);
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   // Retries quietly (the name used to vanish when one request dropped) and
@@ -586,8 +546,7 @@ const Conversation = () => {
       </header>
 
       {/* Messages */}
-      <div className="relative flex-1 min-h-0">
-      <main ref={scrollAreaRef} className="h-full overflow-y-auto flex flex-col">
+      <main ref={scrollAreaRef} className="flex-1 overflow-y-auto flex flex-col">
         <div className="container max-w-2xl mx-auto w-full px-4 py-4 space-y-1 animate-fade-in mt-auto">
           {messages.map((message, idx) => {
             const isOwn = message.sender_id === user?.id;
@@ -616,9 +575,7 @@ const Conversation = () => {
                     senderChanged && !showDaySeparator ? 'mt-2' : ''
                   } relative transition-colors duration-500 rounded-lg ${
                     highlightId === message.id ? 'bg-primary/10' : ''
-                  } ${arrivingMessageIds.has(message.id) ? 'message-arrive' : ''} ${
-                    isEditing ? '' : 'select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]'
-                  }`}
+                  } ${isEditing ? '' : 'select-none [-webkit-touch-callout:none] [-webkit-tap-highlight-color:transparent]'}`}
                   onTouchStart={(e) => handleTouchStart(message, e)}
                   onTouchMove={(e) => handleTouchMove(e)}
                   onTouchEnd={handleTouchEnd}
@@ -755,9 +712,7 @@ const Conversation = () => {
                             src={media.url}
                             alt="Shared photo"
                             loading="lazy"
-                            onLoad={() => {
-                              if (distanceFromBottom.current <= 140) scrollToBottom();
-                            }}
+                            onLoad={() => scrollToBottom()}
                             className="rounded-md max-h-[320px] w-auto max-w-full object-cover"
                           />
                         </a>
@@ -768,9 +723,7 @@ const Conversation = () => {
                           controls
                           playsInline
                           preload="metadata"
-                          onLoadedMetadata={() => {
-                            if (distanceFromBottom.current <= 140) scrollToBottom();
-                          }}
+                          onLoadedMetadata={() => scrollToBottom()}
                           className="rounded-md max-h-[320px] w-auto max-w-full"
                         />
                       )}
@@ -823,20 +776,6 @@ const Conversation = () => {
           <div ref={messagesEndRef} />
         </div>
       </main>
-      {(showJumpToLatest || hasNewMessages) && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
-          <button
-            type="button"
-            aria-label={hasNewMessages ? "Jump to new messages" : "Jump to latest messages"}
-            onClick={() => scrollToBottom()}
-            className="pointer-events-auto flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background shadow-lg"
-          >
-            <ArrowDown className="h-4 w-4" />
-            {hasNewMessages ? "New messages" : "Latest messages"}
-          </button>
-        </div>
-      )}
-      </div>
 
       {/* Context Menu Overlay */}
       {menu.message && (
@@ -972,13 +911,9 @@ const Conversation = () => {
             <Button
               type="submit"
               size="icon"
-              aria-label="Send message"
               disabled={!newMessage.trim()}
-              // Keep the keyboard open after sending, like Telegram.
-              onPointerDown={(e) => {
-                e.preventDefault();
-                lightTapFeedback();
-              }}
+              // Keep the keyboard open after sending, like WhatsApp.
+              onPointerDown={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
             >
               <Send className="h-5 w-5" />

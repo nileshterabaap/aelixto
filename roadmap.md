@@ -12,13 +12,6 @@
 - [x] Verify real opening posts and native ad fades on phone — user confirmed working in the app.
 - [x] Move spinning loader animation to composited HTML layers while preserving its artwork and timing.
 - [ ] Confirm loader smoothness on phone — requires rebuilt APK and device testing.
-
-## Telegram-like interaction polish
-- [x] Make screen entry immediate and shorten directional motion, with reduced-motion support.
-- [x] Keep chat readers at their position when messages arrive; provide a jump-to-latest control and follow only near the bottom or after their own send.
-- [x] Shorten inbox/list motion and add subtle supported-device tap feedback without changing feed, scoring or sign-in logic.
-- [x] Test chat-scroll rules and verify navigation/chat behaviour in the running app.
-- [ ] Confirm native touch feel after a phone rebuild (user/device).
 ## iOS release
 - [x] iPhone project, SPM add-on packaging, settings, Share Extension, push hook, ad card, launch screen, Codemagic workflow
 - [ ] Google iOS OAuth client ID (waits on user, Google Cloud)
@@ -50,7 +43,3 @@
 ## Selected security findings — December 1
 - [x] Restrict direct chat creation and thumbnail writes, validate waitlist submissions, and restrict photo listings to their owner while retaining public image links; verified live rules and signed-in chat access.
 - [ ] Four shared-content warnings remain active, not ignored: restricting short links, flags, classifications or shared previews requires owner confirmation because these reads support existing app features.
-
-## Scrolling smoothness — December 17
-- [x] Lighter-to-draw grid tiles and bottom bar; Home and profile grids fetch the next posts several screens early; Saved, drafts and collection images load ahead.
-- [ ] Confirm scrolling feel on phones after rebuild (user)

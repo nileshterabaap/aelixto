@@ -9,7 +9,6 @@ import { setScrollPosition } from "@/hooks/useScrollRestoration";
 import { useNotificationCount } from "@/hooks/useNotifications";
 import { useCurrentProfile } from "@/hooks/useCurrentProfile";
 import { triggerFeedRefresh } from "@/components/PullToRefresh";
-import { lightTapFeedback } from "@/lib/tapFeedback";
 
 interface BottomNavProps {
   onCreatePost: () => void;
@@ -58,12 +57,11 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
     return location.pathname === path;
   };
   const [ripples, setRipples] = useState<Record<string, Ripple[]>>({});
-  const baseIcon = "text-foreground transition-all duration-150";
+  const baseIcon = "text-foreground transition-all duration-200";
   const activeIcon = "h-[3.375rem] w-[3.375rem] opacity-100";
   const inactiveIcon = "h-[2.625rem] w-[2.625rem] opacity-50 hover:opacity-80";
 
   const createRipple = useCallback((e: MouseEvent<HTMLButtonElement>, key: string) => {
-    lightTapFeedback();
     const button = e.currentTarget;
     const rect = button.getBoundingClientRect();
     const x = e.clientX - rect.left - 12;
@@ -158,7 +156,7 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background border-t border-border pb-[var(--safe-bottom)]">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-t border-border pb-[var(--safe-bottom)]">
       {/* max width like your feed */}
       <div className="relative mx-auto max-w-md">
         {/* 5 columns: 1=home, 2=discover, 3=empty (for FAB), 4=notifications, 5=profile */}
@@ -168,7 +166,7 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
             aria-label="Home"
             variant="ghost"
             size="icon"
-            className="h-14 w-14 active:scale-[0.96] transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden relative"
+            className="h-14 w-14 active:scale-90 transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden relative"
             onClick={handleHomeClick}
             onMouseEnter={() => handlePrefetch("/")}
             onTouchStart={() => handleTouchStart("/")}
@@ -192,7 +190,7 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
             aria-label="Search"
             variant="ghost"
             size="icon"
-            className="h-14 w-14 active:scale-[0.96] transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden relative"
+            className="h-14 w-14 active:scale-90 transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden relative"
             onClick={(e) => handleClick(e, "/discover", "discover")}
             onMouseEnter={() => handlePrefetch("/discover")}
             onTouchStart={() => handleTouchStart("/discover")}
@@ -219,7 +217,7 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
             aria-label="Notifications"
             variant="ghost"
             size="icon"
-            className="relative h-14 w-14 active:scale-[0.96] transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden"
+            className="relative h-14 w-14 active:scale-90 transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden"
             onClick={(e) => handleClick(e, "/notifications", "notifications")}
           >
             {ripples.notifications?.map(ripple => (
@@ -246,7 +244,7 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
             aria-label="Profile"
             variant="ghost"
             size="icon"
-            className="h-14 w-14 active:scale-[0.96] transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden relative"
+            className="h-14 w-14 active:scale-90 transition-transform flex flex-col items-center justify-center gap-1 overflow-hidden relative"
             onClick={handleProfileClick}
             onMouseEnter={() => handlePrefetch("/profile")}
             onTouchStart={() => handleTouchStart("/profile")}
@@ -282,7 +280,6 @@ export const BottomNav = ({ onCreatePost }: BottomNavProps) => {
 const FabCreateButton = ({ onCreatePost }: { onCreatePost: () => void }) => {
   const [pressKey, setPressKey] = useState(0);
   const triggerPress = useCallback(() => {
-    lightTapFeedback();
     setPressKey((k) => k + 1);
   }, []);
   return (
