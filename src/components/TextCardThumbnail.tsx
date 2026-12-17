@@ -154,7 +154,7 @@ export function TextCardThumbnail({
         <div className="absolute inset-0 bg-foreground/10 pointer-events-none" />
 
         {icon && (
-          <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-foreground/45 backdrop-blur-sm flex items-center justify-center">
+          <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-foreground/55 flex items-center justify-center">
             <img src={icon} alt="" className="w-3.5 h-3.5 invert" />
           </div>
         )}
@@ -225,7 +225,7 @@ export function TextCardThumbnail({
 
       {/* Platform badge — always top-right for consistency with image tiles */}
       {icon && display && (
-        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-foreground/40 backdrop-blur-sm flex items-center justify-center">
+        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-foreground/50 flex items-center justify-center">
           <img src={icon} alt="" className="w-3.5 h-3.5 invert" />
         </div>
       )}

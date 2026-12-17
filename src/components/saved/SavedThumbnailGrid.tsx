@@ -115,10 +115,11 @@ function ThumbnailCard({ post, onClick }: { post: SavedPost; onClick: () => void
         onError={() => setImgError(true)}
         onLoad={() => setImageLoaded(true)}
         loading="eager"
+        decoding="async"
         className={`w-full h-full object-cover transition-opacity duration-300 ${imageLoaded ? "opacity-100" : "opacity-0"}`}
       />
       {icon && (
-        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
+        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black/50 flex items-center justify-center">
           <img src={icon} alt="" className="w-3.5 h-3.5 invert" />
         </div>
       )}

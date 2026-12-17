@@ -78,7 +78,8 @@ function DraftCard({
               alt=""
               onError={() => setImgError(true)}
               onLoad={() => setImgLoaded(true)}
-              loading="lazy"
+              loading="eager"
+              decoding="async"
               className={`w-full h-full object-cover transition-opacity duration-300 ${imgLoaded ? "opacity-100" : "opacity-0"}`}
             />
           </>
@@ -91,21 +92,21 @@ function DraftCard({
           </div>
         )}
         {icon && (
-          <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center">
+          <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-black/50 flex items-center justify-center">
             <img src={icon} alt="" className="w-3.5 h-3.5 invert" />
           </div>
         )}
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); onDelete(); }}
-        className="absolute top-2 left-2 w-7 h-7 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+        className="absolute top-2 left-2 w-7 h-7 rounded-full bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
         aria-label="Delete draft"
       >
         <Trash2 className="w-3.5 h-3.5 text-white" />
       </button>
       <button
         onClick={(e) => { e.stopPropagation(); onCollection(); }}
-        className="absolute bottom-2 left-2 w-7 h-7 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center"
+        className="absolute bottom-2 left-2 w-7 h-7 rounded-full bg-black/60 flex items-center justify-center"
         aria-label={inCollection ? "Remove from collection" : "Add to collection"}
       >
         {inCollection

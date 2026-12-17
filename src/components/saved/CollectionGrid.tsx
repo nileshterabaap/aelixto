@@ -33,7 +33,8 @@ function CollectionThumb({ src }: { src: string }) {
         src={src}
         alt=""
         onLoad={() => setLoaded(true)}
-        loading="lazy"
+        loading="eager"
+        decoding="async"
         className={`w-full h-full object-cover transition-opacity duration-300 ${loaded ? "opacity-100" : "opacity-0"}`}
       />
     </div>
@@ -75,7 +76,7 @@ function CollectionTile({
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); setDeleteOpen(true); }}
-          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
         >
           <Trash2 className="w-3.5 h-3.5 text-white" />
         </button>
