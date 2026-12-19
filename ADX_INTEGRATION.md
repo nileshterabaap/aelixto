@@ -40,10 +40,9 @@ Live IDs are baked in:
 ```ts
 // Network code 23362049225
 LIVE_NATIVE_ANDROID = '/21753324030,23362049225/com.aelixto.app10_Native';
-LIVE_NATIVE_IOS     = '/21753324030,23362049225/6824479481_Native';
 ...
 GAM_APP_ID_ANDROID  = 'ca-app-pub-7664893030317051~4883442346';
-GAM_APP_ID_IOS      = 'ca-app-pub-7664893030317051~3567939712';
+GAM_APP_ID_IOS      = 'ca-app-pub-4944388830758437~4837623196';
 ```
 
 Ad test mode is selected at request time, so:
@@ -80,7 +79,7 @@ use the same value or the merge fails with a conflict.
 
 ```xml
 <key>GADApplicationIdentifier</key>
-<string>ca-app-pub-7664893030317051~3567939712</string>
+<string>ca-app-pub-4944388830758437~4837623196</string>
 
 <key>NSUserTrackingUsageDescription</key>
 <string>Aelixto uses this identifier to show more relevant ads.</string>

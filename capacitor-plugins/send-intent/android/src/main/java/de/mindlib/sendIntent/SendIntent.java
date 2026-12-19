@@ -26,71 +26,24 @@ import java.util.List;
 @CapacitorPlugin()
 public class SendIntent extends Plugin {
 
-    private static final String CONSUMED_EXTRA = "aelixto.share.consumed";
-
-    // The share waiting to be read by the app. Capacitor never calls
-    // setIntent(), so getIntent() keeps returning the launch intent: a share
-    // that arrives while the app is already open only shows up in
-    // handleOnNewIntent and has to be remembered here.
-    private Intent pendingShare;
-    private boolean launchIntentChecked;
-
-    private static boolean isShare(Intent intent) {
-        if (intent == null || intent.getType() == null) return false;
-        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
-        if (intent.getBooleanExtra(CONSUMED_EXTRA, false)) return false;
-        String action = intent.getAction();
-        return Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action);
-    }
-
-    @Override
-    protected void handleOnNewIntent(Intent intent) {
-        super.handleOnNewIntent(intent);
-        if (!isShare(intent)) return;
-        pendingShare = intent;
-        // Tell the already-running app straight away; on a cold start the page
-        // is not loaded yet and reads the share itself once it is.
-        bridge.triggerWindowJSEvent("sendIntentReceived");
-    }
-
-    /** Returns the waiting share once, then forgets it. */
-    private Intent takePendingShare() {
-        if (!launchIntentChecked) {
-            launchIntentChecked = true;
-            Intent launch = bridge.getActivity().getIntent();
-            if (pendingShare == null && isShare(launch)) pendingShare = launch;
-        }
-        Intent intent = pendingShare;
-        pendingShare = null;
-        if (intent != null) intent.putExtra(CONSUMED_EXTRA, true);
-        return intent;
-    }
-
     @PluginMethod
     public void checkSendIntentReceived(PluginCall call) {
-        Intent intent = takePendingShare();
-        if (intent == null) {
-            call.reject("No processing needed");
-            return;
-        }
+        Intent intent = bridge.getActivity().getIntent();
         String action = intent.getAction();
         String type = intent.getType();
-        if (Intent.ACTION_SEND.equals(action)) {
-            JSObject ret = readItemAt(intent, type, 0);
-            ret.put("fresh", true);
-            call.resolve(ret);
-        } else {
+        if (Intent.ACTION_SEND.equals(action) && type != null) {
+            call.resolve(readItemAt(intent, type, 0));
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(action) && type != null) {
             JSObject ret = readItemAt(intent, type, 0);
             List additionalItems = new ArrayList<JSObject>();
 
-            if (intent.getClipData() != null) {
-                for (int index = 1; index < intent.getClipData().getItemCount(); index++) {
-                    additionalItems.add(readItemAt(intent, type, index));
-                }
+            for (int index = 1; index < intent.getClipData().getItemCount(); index++) {
+                additionalItems.add(readItemAt(intent, type, index));
             }
             ret.put("additionalItems", new JSArray(additionalItems));
-            ret.put("fresh", true);
             call.resolve(ret);
+        } else {
+            call.reject("No processing needed");
         }
     }
 

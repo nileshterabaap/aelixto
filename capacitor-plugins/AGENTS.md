@@ -1,1 +1,0 @@
-- Android `send-intent`: shares are captured in `handleOnNewIntent` and handed to the app once each (marked `fresh`), because Capacitor never calls `setIntent()` and an already-open app kept re-reading its launch intent.
