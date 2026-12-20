@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { CheckCircle2 } from "lucide-react";
-import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { useCreatePostTrigger } from "@/hooks/useCreatePostTrigger";
 import { MemoizedHydratedFeedPost as FeedPost } from "@/components/HydratedFeedPost";
@@ -24,11 +23,10 @@ import { NativeFeedAd } from "@/components/ads/NativeFeedAd";
 import { observeFeedPostForAds } from "@/lib/adCadence";
 import { InviteButton, CaughtUpInvite } from "@/components/InviteButton";
 import { Search } from "lucide-react";
-import { ArrowDown } from "lucide-react";
+import { Plus } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 const Index = () => {
   const navigate = useNavigate();
-  const location = useLocation();
   const reduceMotion = useReducedMotion();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { user, loading: sessionLoading } = useSession();
@@ -314,24 +312,21 @@ const Index = () => {
                 >
                   <Search className="h-5 w-5" /> Find people
                 </Link>
-                {location.pathname === "/" && !isCreateDialogOpen && createPortal(
-                  <div
-                    className="pointer-events-none fixed left-1/2 z-40 -translate-x-1/2"
-                    style={{ bottom: "calc(5rem + var(--safe-bottom))" }}
+                <button
+                  type="button"
+                  onClick={() => setIsCreateDialogOpen(true)}
+                  className="mt-3 w-full max-w-[17rem] min-h-11 flex items-center justify-center gap-2 rounded-full border border-foreground/40 py-2.5 text-base font-semibold active:scale-[0.98] transition-transform"
+                >
+                  <motion.span
+                    aria-hidden="true"
+                    className="flex"
+                    animate={reduceMotion ? undefined : { rotate: [0, 90, 90], scale: [1, 1.15, 1] }}
+                    transition={{ duration: 1.2, repeat: 2, repeatDelay: 2.5, ease: "easeInOut" }}
                   >
-                    <motion.div
-                      className="flex flex-col items-center gap-1.5"
-                      animate={reduceMotion ? undefined : { y: [0, -7, 0] }}
-                      transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-                    >
-                      <span className="whitespace-nowrap rounded-full border border-border bg-background px-4 py-2 text-sm font-semibold shadow-sm">
-                        Create a Post
-                      </span>
-                      <ArrowDown aria-hidden="true" className="h-7 w-7 text-foreground" strokeWidth={1.75} />
-                    </motion.div>
-                  </div>,
-                  document.body
-                )}
+                    <Plus className="h-5 w-5" />
+                  </motion.span>
+                  Create a Post
+                </button>
               </div>
             ) : hasKnownSeenPosts ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
