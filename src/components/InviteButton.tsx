@@ -18,15 +18,15 @@ export function useMyUsername() {
   }).data;
 }
 
-export function InviteButton({ className = "" }: { className?: string }) {
+export function InviteButton({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const username = useMyUsername();
   return (
     <button
       type="button"
       onClick={() => shareInvite(username)}
-      className={`w-full max-w-xs flex items-center justify-center gap-3 rounded-full bg-foreground text-background py-3 text-lg font-semibold active:scale-[0.98] transition-transform ${className}`}
+      className={`w-full flex items-center justify-center rounded-full bg-foreground text-background font-semibold active:scale-[0.98] transition-transform ${compact ? "max-w-[17rem] min-h-11 gap-2 py-2.5 text-base" : "max-w-xs gap-3 py-3 text-lg"} ${className}`}
     >
-      <UserPlus className="h-6 w-6" /> Let's Invite
+      <UserPlus className={compact ? "h-5 w-5" : "h-6 w-6"} /> Let's Invite
     </button>
   );
 }

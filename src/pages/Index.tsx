@@ -23,8 +23,11 @@ import { NativeFeedAd } from "@/components/ads/NativeFeedAd";
 import { observeFeedPostForAds } from "@/lib/adCadence";
 import { InviteButton, CaughtUpInvite } from "@/components/InviteButton";
 import { Search } from "lucide-react";
+import { Plus } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 const Index = () => {
   const navigate = useNavigate();
+  const reduceMotion = useReducedMotion();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { user, loading: sessionLoading } = useSession();
   useCreatePostTrigger(useCallback(() => setIsCreateDialogOpen(true), []));
@@ -302,13 +305,28 @@ const Index = () => {
                 <p className="text-sm text-muted-foreground mt-1">
                   only your follows do.
                 </p>
-                <InviteButton className="mt-8" />
+                <InviteButton compact className="mt-7" />
                 <Link
                   to="/discover"
-                  className="mt-4 w-full max-w-xs flex items-center justify-center gap-3 rounded-full border border-foreground/40 py-3 text-lg font-semibold active:scale-[0.98] transition-transform"
+                  className="mt-3 w-full max-w-[17rem] min-h-11 flex items-center justify-center gap-2 rounded-full border border-foreground/40 py-2.5 text-base font-semibold active:scale-[0.98] transition-transform"
                 >
-                  <Search className="h-6 w-6" /> Find people
+                  <Search className="h-5 w-5" /> Find people
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateDialogOpen(true)}
+                  className="mt-3 w-full max-w-[17rem] min-h-11 flex items-center justify-center gap-2 rounded-full border border-foreground/40 py-2.5 text-base font-semibold active:scale-[0.98] transition-transform"
+                >
+                  <motion.span
+                    aria-hidden="true"
+                    className="flex"
+                    animate={reduceMotion ? undefined : { rotate: [0, 90, 90], scale: [1, 1.15, 1] }}
+                    transition={{ duration: 1.2, repeat: 2, repeatDelay: 2.5, ease: "easeInOut" }}
+                  >
+                    <Plus className="h-5 w-5" />
+                  </motion.span>
+                  Create a Post
+                </button>
               </div>
             ) : hasKnownSeenPosts ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
