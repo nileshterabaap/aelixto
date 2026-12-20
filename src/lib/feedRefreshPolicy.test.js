@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { followingFeedQueryPolicy, shouldRecoverQuery, canStartFeedPull, feedPullDistance } from './feedRefreshPolicy';
+import { followingFeedQueryPolicy, shouldRecoverQuery, canStartFeedPull, feedPullDistance, prependOwnPost } from './feedRefreshPolicy';
 
 describe('Home refresh rules', () => {
   test('background invalidation preserves posts until an explicit refresh', async () => {
@@ -45,5 +45,25 @@ describe('Home refresh rules', () => {
     expect(feedPullDistance(200, 180, true)).toBe(0);
     expect(feedPullDistance(0, 180, false)).toBe(0);
     expect(feedPullDistance(0, -180, true)).toBe(0);
+  });
+});
+describe('Own new post on Home', () => {
+  const feed = { pages: [{ posts: [{ id: 'a' }, { id: 'b' }], nextCursor: 'c1' }, { posts: [{ id: 'c' }] }], pageParams: [undefined, 'c1'] };
+
+  test('appears at the top without a refresh, keeping the shown order', () => {
+    const next = prependOwnPost(feed, { id: 'new' });
+    expect(next.pages.flatMap((p) => p.posts.map((x) => x.id))).toEqual(['new', 'a', 'b', 'c']);
+    expect(next.pages[0].nextCursor).toBe('c1');
+    expect(next.pageParams).toEqual([undefined, 'c1']);
+  });
+
+  test('appears on an empty Home too', () => {
+    const next = prependOwnPost({ pages: [{ posts: [], nextCursor: undefined }], pageParams: [undefined] }, { id: 'new' });
+    expect(next.pages[0].posts.map((x) => x.id)).toEqual(['new']);
+  });
+
+  test('is never added twice, and an unloaded Home is left alone', () => {
+    expect(prependOwnPost(feed, { id: 'a' })).toBe(feed);
+    expect(prependOwnPost(undefined, { id: 'new' })).toBe(undefined);
   });
 });

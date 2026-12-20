@@ -25,6 +25,18 @@ import { InviteButton, CaughtUpInvite } from "@/components/InviteButton";
 import { Search } from "lucide-react";
 import { Plus } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
+const NoFollowsActions = ({ className = "" }: { className?: string }) => (
+  <>
+    <InviteButton compact className={className} />
+    <Link
+      to="/discover"
+      className="mt-3 w-full max-w-[17rem] min-h-11 flex items-center justify-center gap-2 rounded-full border border-foreground/40 py-2.5 text-base font-semibold active:scale-[0.98] transition-transform"
+    >
+      <Search className="h-5 w-5" /> Find people
+    </Link>
+  </>
+);
+
 const Index = () => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
@@ -271,6 +283,10 @@ const Index = () => {
     (followingCountLoading || followingCount === undefined) &&
     !followingCountError;
 
+  // Until this person follows someone, Home never says "all caught up":
+  // it keeps offering Invite and Find people instead.
+  const followsNobody = !showDemoFeed && followingCount === 0 && !followingCountError;
+
   if (shouldShowSkeleton || shouldWaitForEmptyState) {
     return (
       <SwipeableView leftRoute="/saved" rightRoute="/messages" leftLabel="Saved" rightLabel="Messages">
@@ -296,7 +312,7 @@ const Index = () => {
       <PullToRefresh onRefresh={handleRefresh}>
         <main className="mx-auto max-w-2xl px-4 py-6">
           {!showDemoFeed && followingEmpty ? (
-            followingCount === 0 && !hasKnownSeenPosts && !followingCountError ? (
+            followsNobody && !hasKnownSeenPosts ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <h2 className="text-xl font-semibold">Nothing here yet 👀</h2>
                 <p className="text-sm text-muted-foreground mt-2">
@@ -305,13 +321,7 @@ const Index = () => {
                 <p className="text-sm text-muted-foreground mt-1">
                   only your follows do.
                 </p>
-                <InviteButton compact className="mt-7" />
-                <Link
-                  to="/discover"
-                  className="mt-3 w-full max-w-[17rem] min-h-11 flex items-center justify-center gap-2 rounded-full border border-foreground/40 py-2.5 text-base font-semibold active:scale-[0.98] transition-transform"
-                >
-                  <Search className="h-5 w-5" /> Find people
-                </Link>
+                <NoFollowsActions className="mt-7" />
                 <button
                   type="button"
                   onClick={() => setIsCreateDialogOpen(true)}
@@ -327,6 +337,14 @@ const Index = () => {
                   </motion.span>
                   Create a Post
                 </button>
+              </div>
+            ) : followsNobody ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <h2 className="text-xl font-semibold">Your feed is waiting 👀</h2>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Follow people to see their posts here.
+                </p>
+                <NoFollowsActions className="mt-7" />
               </div>
             ) : hasKnownSeenPosts ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -383,7 +401,16 @@ const Index = () => {
               {/* No visible loader — pagination happens silently far before
                   the user reaches the end. */}
               {/* All caught up message */}
-              {!hasMore && !showDemoFeed && allPosts.length > 0 && (
+              {!hasMore && !showDemoFeed && allPosts.length > 0 && followsNobody && (
+                <div className="flex flex-col items-center justify-center py-10 text-center">
+                  <h3 className="text-lg font-semibold">Only your posts so far 👀</h3>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Follow people to see their posts here too.
+                  </p>
+                  <NoFollowsActions className="mt-6" />
+                </div>
+              )}
+              {!hasMore && !showDemoFeed && allPosts.length > 0 && !followsNobody && (
                 <div className="flex flex-col items-center justify-center py-10 text-center">
                   <CheckCircle2 className="h-10 w-10 text-primary mb-3" />
                   <h3 className="text-lg font-semibold">You're all caught up</h3>

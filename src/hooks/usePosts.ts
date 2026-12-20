@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { prependOwnPost } from "@/lib/feedRefreshPolicy";
 
 export interface Post {
   id: string;
@@ -125,6 +126,12 @@ export const useCreatePost = () => {
 
       queryClient.invalidateQueries({ queryKey: ["posts"], refetchType: "all" });
       queryClient.invalidateQueries({ queryKey: ["following-feed"], refetchType: "none" });
+      // Show the new post on Home straight away, without refreshing the feed.
+      if (createdPost?.id && createdPost.is_public !== false) {
+        queryClient.setQueryData(["following-feed"], (old: any) =>
+          prependOwnPost(old, { ...createdPost, is_repost: false }),
+        );
+      }
       // The profile grid + tabs are powered by separate caches.
       // Without these the new post only appears after a manual refresh.
       queryClient.invalidateQueries({ queryKey: ["platform-posts"], refetchType: "all" });
