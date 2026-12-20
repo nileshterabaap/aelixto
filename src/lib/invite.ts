@@ -7,11 +7,13 @@ export { INVITE_REF_KEY } from "./inviteReferral";
 
 export function buildInviteText(username?: string | null): string {
   const link = username ? inviteUrl(username) : "https://aelixto.com";
-  return `Found something interesting on Instagram, YouTube, TikTok or elsewhere? Share it on Aelixto and bring your favourite finds to a place made for them.
+  return `Found something awesome on Instagram, YouTube or anywhere online?
 
-No algorithms deciding your feed — just content from people you choose to follow.
+Drop it on Aelixto and keep all your fave to a place made for them!!
 
-Come join me!
+And No random algorithm deciding what you see. No endless noise. Just content from people YOU choose to follow.
+
+Come check it out and join me on Aelixto!
 
 ${link}`;
 }
