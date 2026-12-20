@@ -43,7 +43,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-4944388830758437~4837623196</string>
+	<string>ca-app-pub-7664893030317051~3567939712</string>
 	<key>GADIsAdManagerApp</key>
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>

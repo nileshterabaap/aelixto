@@ -17,6 +17,14 @@ describe('native share bridge', () => {
     expect(hasPendingSharedLink(3)).toBe(false);
   });
 
+  test('Android delivers the same link again when it is shared again while the app is open', () => {
+    resetNativeSharedLinkMemory();
+    acceptNativeSharedLink('https://x.com/a/status/1', 'android', 0, true);
+    consumePendingSharedLink(1);
+    expect(acceptNativeSharedLink('https://x.com/a/status/1', 'android', 2, true)).toBe(true);
+    expect(consumePendingSharedLink(3)).toBe('https://x.com/a/status/1');
+  });
+
   test('Android delivers a different shared link', () => {
     resetNativeSharedLinkMemory();
     acceptNativeSharedLink('https://x.com/a/status/1', 'android', 0);

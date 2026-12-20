@@ -60,16 +60,16 @@ const TEST_NATIVE_ANDROID = '/21775744923/example/native';
 const TEST_NATIVE_IOS     = '/21775744923/example/native';
 
 // Live GameAdZone / Google Ad Manager native ad units.
-// GameAdZone (2026-09-24 email): use these details only for live ads from Google.
+// GameAdZone (2026-09-24 Android and 2026-12-18 iOS emails): use these details only for live ads from Google.
 // Multi-network ad-unit path: GameAdZone network 21753324030 + Aelixto network 23362049225.
 const LIVE_NATIVE_ANDROID = '/21753324030,23362049225/com.aelixto.app10_Native';
-const LIVE_NATIVE_IOS     = '/23362049225/aelixto_feed_native_ios';
+const LIVE_NATIVE_IOS     = '/21753324030,23362049225/6824479481_Native';
 
 // Live Google Ad Manager APPLICATION IDs (used by the native manifests, not
 // the JS layer — exported here for documentation / single source of truth).
-// Android App ID is GameAdZone's (2026-09-24 email); iOS unchanged.
+// Android and iOS App IDs are GameAdZone's (2026-09-24 and 2026-12-18 emails).
 export const GAM_APP_ID_ANDROID = 'ca-app-pub-7664893030317051~4883442346';
-export const GAM_APP_ID_IOS     = 'ca-app-pub-4944388830758437~4837623196';
+export const GAM_APP_ID_IOS     = 'ca-app-pub-7664893030317051~3567939712';
 
 export function getNativeFeedAdUnitId(platform: 'android' | 'ios' | 'web'): string {
   if (platform === 'web') return '';

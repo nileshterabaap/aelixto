@@ -56,18 +56,21 @@ let lastNativeLink: string | null = null;
 /**
  * Hands a link read from the native share bridge to the composer.
  *
- * Android keeps returning the launch share intent on every app resume, so
- * the same link would be re-delivered each time the user comes back (and
- * would close/reopen an open composer, losing their edits). On Android a
- * link is therefore delivered once per app session. iOS clears its App
- * Group hand-off after each read, so every iOS read is a genuine new share.
+ * Older Android builds keep returning the launch share intent on every app
+ * resume, so the same link would be re-delivered each time the user comes
+ * back (and would close/reopen an open composer, losing their edits). There
+ * a link is delivered once per app session. Current Android builds hand each
+ * share over exactly once and mark it `fresh`, and iOS clears its App Group
+ * hand-off after each read, so those reads are always genuine new shares —
+ * including the same link shared twice.
  */
 export const acceptNativeSharedLink = (
   url: string,
   platform: string = Capacitor.getPlatform(),
   now = Date.now(),
+  fresh = false,
 ): boolean => {
-  if (platform === "android" && url === lastNativeLink) return false;
+  if (platform === "android" && !fresh && url === lastNativeLink) return false;
   lastNativeLink = url;
   setPendingSharedLink(url, now);
   return true;
@@ -94,7 +97,9 @@ const readIntent = async () => {
       /* keep raw */
     }
     const url = extractUrl(decoded);
-    if (/^https?:\/\//i.test(url)) acceptNativeSharedLink(url);
+    if (/^https?:\/\//i.test(url)) {
+      acceptNativeSharedLink(url, undefined, undefined, (result as { fresh?: boolean }).fresh === true);
+    }
   } catch {
     // No intent waiting — normal cold start.
   }
