@@ -119,7 +119,7 @@ const ReportAlertEmail = ({
 
         {reviewUrl && (
           <Text style={footer}>
-            Or open in browser: <Link href={reviewUrl} style={link}>{reviewUrl}</Link>
+            Or <Link href={reviewUrl} style={link}>open in browser</Link>.
           </Text>
         )}
 
