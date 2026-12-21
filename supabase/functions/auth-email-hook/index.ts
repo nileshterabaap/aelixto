@@ -225,7 +225,11 @@ async function handleWebhook(req: Request): Promise<Response> {
     siteUrl: `https://${ROOT_DOMAIN}`,
     recipient: payload.data.email,
     confirmationUrl: emailType === 'recovery'
-      ? buildRecoveryLink(payload.data as { url?: string; token_hash?: string }, `https://${ROOT_DOMAIN}`)
+      ? await buildRecoveryLink(
+          payload.data as { url?: string; token_hash?: string },
+          `https://${ROOT_DOMAIN}`,
+          Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+        )
       : payload.data.url,
     token: payload.data.token,
     email: payload.data.email,
@@ -234,7 +238,7 @@ async function handleWebhook(req: Request): Promise<Response> {
   }
 
   if (emailType === 'recovery') {
-    console.log('Recovery link built', { opensNewPasswordScreen: String(templateProps.confirmationUrl).includes('/reset-password?token_hash='), run_id })
+    console.log('Recovery link built', { opensNewPasswordScreen: String(templateProps.confirmationUrl).includes('/reset-password?code='), run_id })
   }
 
   // Render React Email to HTML and plain text

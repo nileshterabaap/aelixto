@@ -35,6 +35,9 @@ export const RecoveryEmail = ({
         <Button style={button} href={confirmationUrl}>
           Reset Password
         </Button>
+        <Text style={note}>
+          This link works only once and expires in 10 minutes.
+        </Text>
         <Text style={footer}>
           If you didn't request a password reset, you can safely ignore this
           email. Your password will not be changed.
@@ -68,4 +71,5 @@ const button = {
   padding: '12px 20px',
   textDecoration: 'none',
 }
+const note = { fontSize: '13px', color: '#55575d', margin: '25px 0 0' }
 const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }

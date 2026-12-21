@@ -11,20 +11,37 @@ type Stage = "checking" | "form" | "expired" | "done";
 
 /**
  * Opened from the "Reset your password" email. Asks for a new password and
- * its confirmation; the emailed one-time code is spent only on submit.
+ * its confirmation. The emailed code works once, for 10 minutes, and is spent
+ * only on submit by the `reset-password` function, which enforces both.
  */
 const ResetPassword = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [tokenHash] = useState(() => new URLSearchParams(window.location.search).get("token_hash"));
-  const [stage, setStage] = useState<Stage>(tokenHash ? "form" : "checking");
+  const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("code"));
+  const [fromEmailCode] = useState(() => !!code);
+  const [stage, setStage] = useState<Stage>("checking");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Show the expired state straight away instead of after typing a password.
+  useEffect(() => {
+    if (!fromEmailCode) return;
+    let cancelled = false;
+    supabase.functions.invoke("reset-password", { body: { code } }).then(({ data }) => {
+      if (cancelled) return;
+      // A failed check still shows the form; submitting decides for real.
+      setStage(data?.status === "expired" ? "expired" : "form");
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromEmailCode]);
+
   // Older emails arrive already signed in for recovery, or with an error.
   useEffect(() => {
-    if (tokenHash) return;
+    if (fromEmailCode) return;
     if (/error(_code|_description)?=/.test(window.location.hash + window.location.search)) {
       setStage("expired");
       return;
@@ -46,7 +63,7 @@ const ResetPassword = () => {
       subscription.unsubscribe();
       window.clearTimeout(timer);
     };
-  }, [tokenHash]);
+  }, [fromEmailCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,35 +76,44 @@ const ResetPassword = () => {
       return;
     }
     setSaving(true);
-    if (tokenHash) {
-      const { data } = await supabase.auth.getSession();
-      // The code can be spent once; after that the recovery session carries on.
-      if (!data.session || sessionStorage.getItem("aelixto-reset-code") !== tokenHash) {
-        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
-        if (error) {
-          setSaving(false);
+    let rejected: string | null = null;
+    if (fromEmailCode) {
+      const { data, error } = await supabase.functions.invoke("reset-password", { body: { code, password } });
+      setSaving(false);
+      if (error || !data) {
+        toast({ title: "Couldn't update password", description: "Please check your connection and try again." });
+        return;
+      }
+      if (data.status === "expired") {
+        setStage("expired");
+        return;
+      }
+      if (data.status === "password_rejected") {
+        if (!data.code) {
           setStage("expired");
           return;
         }
-        sessionStorage.setItem("aelixto-reset-code", tokenHash);
+        setCode(data.code);
+        rejected = data.message || "Please choose a different password.";
       }
+    } else {
+      const { error } = await supabase.auth.updateUser({ password });
+      setSaving(false);
+      if (error) rejected = error.message;
     }
-    const { error } = await supabase.auth.updateUser({ password });
-    setSaving(false);
-    if (error) {
-      const weak = /weak|easy to guess|pwned/i.test(error.message);
-      const same = /different from the old/i.test(error.message);
+    if (rejected) {
+      const weak = /weak|easy to guess|pwned/i.test(rejected);
+      const same = /different from the old/i.test(rejected);
       toast({
         title: "Couldn't update password",
         description: weak
           ? "This password can't be used. Please choose a different one."
           : same
             ? "Choose a password you haven't used before."
-            : error.message,
+            : rejected,
       });
       return;
     }
-    sessionStorage.removeItem("aelixto-reset-code");
     setStage("done");
   };
 
@@ -122,7 +148,7 @@ const ResetPassword = () => {
           <div className="space-y-4 text-center">
             <h1 className="text-2xl font-bold">This link has expired</h1>
             <p className="text-sm text-muted-foreground">
-              Reset links work once and only for a short time. Tap “Forgot password?” again to get a new one.
+              Reset links work only once and expire after 10 minutes. Tap “Forgot password?” again to get a new one.
             </p>
             <Button className="w-full" onClick={() => navigate("/auth", { replace: true })}>Back to sign in</Button>
           </div>
