@@ -11,6 +11,14 @@ export function shouldRecoverQuery(key: unknown, needsRecovery: boolean, appEntr
   return key === 'following-feed' ? appEntry : needsRecovery;
 }
 
+// Peeking at recent apps or briefly switching away keeps Home exactly as it
+// was; only coming back after a long absence counts as entering the app again.
+export const HOME_REFRESH_AFTER_AWAY_MS = 30 * 60 * 1000;
+
+export function isAppEntryAfterAway(awayMs: number): boolean {
+  return awayMs >= HOME_REFRESH_AFTER_AWAY_MS;
+}
+
 export function canStartFeedPull(atTop: boolean, visible: boolean, ignored: boolean, touchCount: number): boolean {
   return atTop && visible && !ignored && touchCount === 1;
 }

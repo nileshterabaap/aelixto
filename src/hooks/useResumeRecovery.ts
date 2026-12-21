@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Capacitor } from "@capacitor/core";
 import type { PluginListenerHandle } from "@capacitor/core";
-import { shouldRecoverQuery } from "@/lib/feedRefreshPolicy";
+import { isAppEntryAfterAway, shouldRecoverQuery } from "@/lib/feedRefreshPolicy";
 
 /**
  * Mobile browsers/WebViews freeze timers while backgrounded, so the auth
@@ -16,6 +16,7 @@ export function useResumeRecovery(queryClient: QueryClient) {
   useEffect(() => {
     let last = 0;
     let backgrounded = document.visibilityState === "hidden";
+    let backgroundedAt = Date.now();
     let disposed = false;
     let nativeListener: PluginListenerHandle | undefined;
     const recover = async (appEntry = false) => {
@@ -51,11 +52,14 @@ export function useResumeRecovery(queryClient: QueryClient) {
     };
     const onActiveChange = (active: boolean) => {
       if (!active) {
+        if (!backgrounded) backgroundedAt = Date.now();
         backgrounded = true;
         supabase.auth.stopAutoRefresh();
       } else if (backgrounded) {
         backgrounded = false;
-        void recover(true);
+        // A short trip away (recent apps, another app, a notification) keeps
+        // Home as it was; the session is still renewed either way.
+        void recover(isAppEntryAfterAway(Date.now() - backgroundedAt));
       }
     };
     const onVis = () => {

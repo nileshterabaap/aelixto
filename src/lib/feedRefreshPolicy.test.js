@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { followingFeedQueryPolicy, shouldRecoverQuery, canStartFeedPull, feedPullDistance, prependOwnPost } from './feedRefreshPolicy';
+import { followingFeedQueryPolicy, shouldRecoverQuery, isAppEntryAfterAway, canStartFeedPull, feedPullDistance, prependOwnPost } from './feedRefreshPolicy';
 
 describe('Home refresh rules', () => {
   test('background invalidation preserves posts until an explicit refresh', async () => {
@@ -26,6 +26,11 @@ describe('Home refresh rules', () => {
   test('returning from background refreshes Home even when it is not stale', () => {
     expect(shouldRecoverQuery('following-feed', false, true)).toBe(true);
     expect(shouldRecoverQuery('notifications', true, false)).toBe(true);
+  });
+  test('a short trip to recent apps keeps Home; only a long absence refreshes it', () => {
+    expect(isAppEntryAfterAway(5_000)).toBe(false);
+    expect(isAppEntryAfterAway(29 * 60 * 1000)).toBe(false);
+    expect(isAppEntryAfterAway(30 * 60 * 1000)).toBe(true);
   });
   test('returning from another app page does not refetch the mounted Home snapshot', () => {
     expect(followingFeedQueryPolicy.refetchOnMount).toBe(false);
