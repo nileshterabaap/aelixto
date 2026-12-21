@@ -45,6 +45,7 @@ import ChildSafety from "./pages/ChildSafety";
 import Support from "./pages/Support";
 import AuthBridge from "./pages/AuthBridge";
 import Unsubscribe from "./pages/Unsubscribe";
+import ResetPassword from "./pages/ResetPassword";
 import ShortLinkRedirect from "./pages/ShortLinkRedirect";
 import Launch from "./pages/Launch";
 import { NativeInviteHandoff } from "@/components/NativeInviteHandoff";
@@ -138,6 +139,7 @@ const AnimatedRoutes = () => {
             <Route path="/child-safety" element={<PageTransition><ChildSafety /></PageTransition>} />
             <Route path="/support" element={<PageTransition><Support /></PageTransition>} />
             <Route path="/unsubscribe" element={<Unsubscribe />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/get" element={<Launch />} />
             {/* Short-link redirect */}
             <Route path="/s/:code" element={<ShortLinkRedirect />} />

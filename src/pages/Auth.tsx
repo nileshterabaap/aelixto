@@ -314,7 +314,8 @@ const Auth = () => {
     }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth`,
+      // The phone apps have no web address of their own, so the link opens the website.
+      redirectTo: `${Capacitor.isNativePlatform() ? "https://aelixto.com" : window.location.origin}/reset-password`,
     });
     if (error) {
       const tooMany = error.status === 429 || /rate limit/i.test(error.message);

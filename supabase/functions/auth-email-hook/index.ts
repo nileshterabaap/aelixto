@@ -9,6 +9,7 @@ import { MagicLinkEmail } from '../_shared/email-templates/magic-link.tsx'
 import { RecoveryEmail } from '../_shared/email-templates/recovery.tsx'
 import { EmailChangeEmail } from '../_shared/email-templates/email-change.tsx'
 import { ReauthenticationEmail } from '../_shared/email-templates/reauthentication.tsx'
+import { buildRecoveryLink } from '../_shared/recoveryLink.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -223,11 +224,17 @@ async function handleWebhook(req: Request): Promise<Response> {
     siteName: SITE_NAME,
     siteUrl: `https://${ROOT_DOMAIN}`,
     recipient: payload.data.email,
-    confirmationUrl: payload.data.url,
+    confirmationUrl: emailType === 'recovery'
+      ? buildRecoveryLink(payload.data as { url?: string; token_hash?: string }, `https://${ROOT_DOMAIN}`)
+      : payload.data.url,
     token: payload.data.token,
     email: payload.data.email,
     oldEmail: payload.data.old_email,
     newEmail: payload.data.new_email,
+  }
+
+  if (emailType === 'recovery') {
+    console.log('Recovery link built', { opensNewPasswordScreen: String(templateProps.confirmationUrl).includes('/reset-password?token_hash='), run_id })
   }
 
   // Render React Email to HTML and plain text
