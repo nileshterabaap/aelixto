@@ -112,3 +112,127 @@ final class AelixtoNativeAdView: GADNativeAdView {
         chevron.frame = CGRect(x: w - 40, y: 0, width: 20, height: ctaH)
     }
 }
+
+
+/// Holds the ad card above the web page.
+///
+/// The card is a native view on top of the WebView, so it receives every
+/// touch that lands on it and the page underneath cannot scroll from there
+/// (iOS has no way to hand a touch over to another view). This container
+/// keeps taps on the ad, so Google still counts clicks, and turns a vertical
+/// drag into scrolling of the page, with the usual glide after the finger
+/// lifts. It also cuts the card off above the bottom bar (`clipBottom`), so
+/// the ad never paints over, or takes touches from, the tab bar.
+final class AdOverlayContainer: UIView {
+    let adView: GADNativeAdView
+    private weak var scrollView: UIScrollView?
+    private var lastTranslation: CGFloat = 0
+    private var velocity: CGFloat = 0
+    private var link: CADisplayLink?
+    private var swallowedAt: TimeInterval = -1
+
+    init(adView: GADNativeAdView, scrollView: UIScrollView?) {
+        self.adView = adView
+        self.scrollView = scrollView
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        clipsToBounds = true
+        addSubview(adView)
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+        pan.maximumNumberOfTouches = 1
+        addGestureRecognizer(pan)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Positions the card at the slot's place on screen (points, relative to
+    /// the host view) and hides whatever would fall under the bottom bar.
+    func place(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, clipBottom: CGFloat) {
+        let hostHeight = superview?.bounds.height ?? CGFloat.greatestFiniteMagnitude
+        let visible = max(0, min(height, hostHeight - clipBottom - y))
+        frame = CGRect(x: x, y: y, width: width, height: visible)
+        adView.frame = CGRect(x: 0, y: 0, width: width, height: height)
+    }
+
+    // Only vertical drags scroll the page; anything else stays with the ad.
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {
+            return super.gestureRecognizerShouldBegin(gestureRecognizer)
+        }
+        let v = pan.velocity(in: superview)
+        return abs(v.y) > abs(v.x)
+    }
+
+    // A touch that stops a glide must not also count as a tap on the ad.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard hit != nil, let event = event else { return hit }
+        if link != nil {
+            stopMomentum()
+            swallowedAt = event.timestamp
+        }
+        return swallowedAt == event.timestamp ? self : hit
+    }
+
+    override func willMove(toSuperview newSuperview: UIView?) {
+        super.willMove(toSuperview: newSuperview)
+        if newSuperview == nil { stopMomentum() }
+    }
+
+    @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
+        switch pan.state {
+        case .began:
+            stopMomentum()
+            lastTranslation = pan.translation(in: superview).y
+        case .changed:
+            let t = pan.translation(in: superview).y
+            scroll(by: lastTranslation - t)
+            lastTranslation = t
+        case .ended:
+            startMomentum(-pan.velocity(in: superview).y)
+        default:
+            break
+        }
+    }
+
+    /// Moves the page by `dy` points, staying within its scrollable range.
+    @discardableResult
+    private func scroll(by dy: CGFloat) -> Bool {
+        guard let sv = scrollView else { return false }
+        let inset = sv.adjustedContentInset
+        let minY = -inset.top
+        let maxY = max(minY, sv.contentSize.height - sv.bounds.height + inset.bottom)
+        let target = min(maxY, max(minY, sv.contentOffset.y + dy))
+        guard abs(target - sv.contentOffset.y) > 0.01 else { return false }
+        sv.contentOffset = CGPoint(x: sv.contentOffset.x, y: target)
+        return true
+    }
+
+    private func startMomentum(_ initial: CGFloat) {
+        guard abs(initial) > 50 else { return }
+        velocity = initial
+        let l = CADisplayLink(target: self, selector: #selector(step(_:)))
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    private func stopMomentum() {
+        link?.invalidate()
+        link = nil
+        velocity = 0
+    }
+
+    @objc private func step(_ l: CADisplayLink) {
+        // A finger on the page itself takes over from the glide.
+        guard let sv = scrollView, !sv.isTracking, !sv.isDragging else {
+            stopMomentum()
+            return
+        }
+        let dt = CGFloat(l.targetTimestamp - l.timestamp)
+        let moved = scroll(by: velocity * dt)
+        velocity *= pow(sv.decelerationRate.rawValue, dt * 1000)
+        if !moved || abs(velocity) < 12 { stopMomentum() }
+    }
+}

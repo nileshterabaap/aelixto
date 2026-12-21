@@ -1,6 +1,7 @@
 import Foundation
 import Capacitor
 import UserNotifications
+import WebKit
 import GoogleMobileAds
 import UserMessagingPlatform
 import AppTrackingTransparency
@@ -34,7 +35,7 @@ public class GamNativePlugin: CAPPlugin, CAPBridgedPlugin, GADNativeAdLoaderDele
     private var pendingLoads: [String: CAPPluginCall] = [:]
     private var loaders: [String: GADAdLoader] = [:]
     private var ads: [String: GADNativeAd] = [:]
-    private var adViews: [String: GADNativeAdView] = [:]
+    private var adViews: [String: AdOverlayContainer] = [:]
 
     // MARK: - Init
 
@@ -193,14 +194,19 @@ public class GamNativePlugin: CAPPlugin, CAPBridgedPlugin, GADNativeAdLoaderDele
         let y = CGFloat(call.getDouble("y") ?? 0)
         let w = CGFloat(call.getDouble("width") ?? 0)
         let h = CGFloat(call.getDouble("height") ?? 0)
+        let clipBottom = CGFloat(call.getDouble("clipBottom") ?? 0)
         let fadeDuration = Double(call.getInt("fadeInDurationMs") ?? 0) / 1000
         DispatchQueue.main.async {
             guard let host = self.bridge?.viewController?.view else { call.reject("no view"); return }
             self.adViews[adId]?.removeFromSuperview()
-            let adView = self.buildNativeAdView(ad: ad)
-            adView.frame = CGRect(x: x, y: y, width: w, height: h)
+            // The container lets a drag that starts on the ad scroll the page.
+            let adView = AdOverlayContainer(
+                adView: self.buildNativeAdView(ad: ad),
+                scrollView: self.bridge?.webView?.scrollView
+            )
             if fadeDuration > 0 { adView.alpha = 0 }
             host.addSubview(adView)
+            adView.place(x: x, y: y, width: w, height: h, clipBottom: clipBottom)
             if fadeDuration > 0 {
                 UIView.animate(withDuration: fadeDuration) { adView.alpha = 1 }
             }
@@ -215,8 +221,9 @@ public class GamNativePlugin: CAPPlugin, CAPBridgedPlugin, GADNativeAdLoaderDele
         let y = CGFloat(call.getDouble("y") ?? 0)
         let w = CGFloat(call.getDouble("width") ?? 0)
         let h = CGFloat(call.getDouble("height") ?? 0)
+        let clipBottom = CGFloat(call.getDouble("clipBottom") ?? 0)
         DispatchQueue.main.async {
-            self.adViews[adId]?.frame = CGRect(x: x, y: y, width: w, height: h)
+            self.adViews[adId]?.place(x: x, y: y, width: w, height: h, clipBottom: clipBottom)
             call.resolve()
         }
     }
