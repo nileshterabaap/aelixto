@@ -36,3 +36,61 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
     }
 }
+
+// iOS 27 refuses to launch apps built with its SDK unless they adopt the scene
+// life cycle (crash: UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption).
+// Kept in this file so no Xcode target membership has to be edited.
+// Registered in Info.plist under UIApplicationSceneManifest; the Main storyboard
+// still creates the window and the Capacitor bridge view controller.
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        // Plugins (splash screen, sign-in) still look up the window on the app delegate.
+        (UIApplication.shared.delegate as? AppDelegate)?.window = window
+
+        // Links that started the app arrive here instead of the app delegate.
+        // Deliver them after the bridge and its plugins have loaded.
+        let urlContexts = connectionOptions.urlContexts
+        let activities = connectionOptions.userActivities
+        guard !urlContexts.isEmpty || !activities.isEmpty else { return }
+        DispatchQueue.main.async {
+            self.open(urlContexts)
+            activities.forEach { self.resume($0) }
+        }
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        // Share Extension may have dropped a link into the App Group.
+        NotificationCenter.default.post(name: Notification.Name("triggerSendIntent"), object: nil)
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        open(URLContexts)
+    }
+
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        resume(userActivity)
+    }
+
+    private func open(_ contexts: Set<UIOpenURLContext>) {
+        guard let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
+        for context in contexts {
+            var options: [UIApplication.OpenURLOptionsKey: Any] = [
+                .openInPlace: context.options.openInPlace
+            ]
+            if let source = context.options.sourceApplication {
+                options[.sourceApplication] = source
+            }
+            if let annotation = context.options.annotation {
+                options[.annotation] = annotation
+            }
+            _ = appDelegate.application(UIApplication.shared, open: context.url, options: options)
+        }
+    }
+
+    private func resume(_ userActivity: NSUserActivity) {
+        _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    }
+}
