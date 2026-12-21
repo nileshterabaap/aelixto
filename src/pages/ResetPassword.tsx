@@ -19,7 +19,9 @@ const ResetPassword = () => {
   const { toast } = useToast();
   const [code, setCode] = useState(() => new URLSearchParams(window.location.search).get("code"));
   const [fromEmailCode] = useState(() => !!code);
-  const [stage, setStage] = useState<Stage>("checking");
+  // Only a sealed code from a reset email opens the form: links from older
+  // emails lasted an hour, and a signed-in session is not a reset link.
+  const [stage, setStage] = useState<Stage>(code ? "checking" : "expired");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
@@ -37,32 +39,6 @@ const ResetPassword = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fromEmailCode]);
-
-  // Older emails arrive already signed in for recovery, or with an error.
-  useEffect(() => {
-    if (fromEmailCode) return;
-    if (/error(_code|_description)?=/.test(window.location.hash + window.location.search)) {
-      setStage("expired");
-      return;
-    }
-    let done = false;
-    const settle = (hasSession: boolean) => {
-      if (done) return;
-      done = true;
-      setStage(hasSession ? "form" : "expired");
-    };
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN" || event === "INITIAL_SESSION")) settle(true);
-    });
-    const timer = window.setTimeout(async () => {
-      const { data } = await supabase.auth.getSession();
-      settle(!!data.session);
-    }, 2500);
-    return () => {
-      subscription.unsubscribe();
-      window.clearTimeout(timer);
-    };
   }, [fromEmailCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -97,9 +73,9 @@ const ResetPassword = () => {
         rejected = data.message || "Please choose a different password.";
       }
     } else {
-      const { error } = await supabase.auth.updateUser({ password });
       setSaving(false);
-      if (error) rejected = error.message;
+      setStage("expired");
+      return;
     }
     if (rejected) {
       const weak = /weak|easy to guess|pwned/i.test(rejected);
