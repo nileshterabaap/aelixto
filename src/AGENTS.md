@@ -1,1 +1,2 @@
 - Invitations route to `/get?ref=…`; Android uses Play Install Referrer, iOS uses only invite deep links (no clipboard/paste step), and native links feed the same retryable follow hook. Never guess attribution or bypass privacy/block rules.
+- Password reset emails link to the site's `/reset-password?token_hash=…` (`_shared/recoveryLink.ts`); the code is spent only on submit, because mail/chat link previews used up codes sent straight to the auth server.
