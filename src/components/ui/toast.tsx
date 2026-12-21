@@ -28,7 +28,8 @@ const toastVariants = cva(
     variants: {
       variant: {
         default: "border bg-background text-foreground",
-        destructive: "destructive group border-destructive bg-destructive text-destructive-foreground",
+        // Owner rule: notifications are never red; errors look like every other one.
+        destructive: "border bg-background text-foreground",
       },
     },
     defaultVariants: {

@@ -317,11 +317,16 @@ const Auth = () => {
       redirectTo: `${window.location.origin}/auth`,
     });
     if (error) {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      const tooMany = error.status === 429 || /rate limit/i.test(error.message);
+      toast(
+        tooMany
+          ? { title: "Too many requests", description: "Please wait a while before asking for another reset link.", variant: "destructive" }
+          : { title: "Error", description: error.message, variant: "destructive" },
+      );
     } else {
       toast({
         title: "Check your email",
-        description: "We sent you a password reset link. Check your inbox (and spam folder).",
+        description: "We sent you a password reset link.",
       });
     }
     setLoading(false);
@@ -722,7 +727,7 @@ const Auth = () => {
                   if (signinIdentifier) {
                     handleForgotPassword(signinIdentifier);
                   } else {
-                    toast({ title: "Email required", description: "Please enter your email above first.", variant: "destructive" });
+                    toast({ title: "Email or username required", description: "Please enter your email or username above first.", variant: "destructive" });
                   }
                 }}
                 disabled={loading}
