@@ -23,15 +23,6 @@ declare global {
   }
 }
 
-// X draws its own like/reply row at the bottom of the widget; we trim it off
-// because Aelixto shows its own actions. iPhone/iPad render that row taller
-// (system font metrics), so the same trim left the tops of X's icons showing.
-const isAppleTouchDevice =
-  typeof navigator !== "undefined" &&
-  (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-const FOOTER_TRIM_PX = isAppleTouchDevice ? 94 : 85;
-
 const extractTweetId = (url: string): string | null => {
   const patterns = [
     /twitter\.com\/\w+\/status\/(\d+)/,
@@ -133,11 +124,11 @@ export const TwitterEmbed = ({ url }: TwitterEmbedProps) => {
       <div ref={containerRef} className="twitter-embed-container" />
       <style>{`
         .twitter-embed-container iframe {
-          margin-bottom: -${FOOTER_TRIM_PX}px !important;
+          margin-bottom: -85px !important;
         }
         .twitter-embed-container {
           overflow: hidden;
-          max-height: calc(100% - ${FOOTER_TRIM_PX}px);
+          max-height: calc(100% - 85px);
         }
       `}</style>
     </div>
