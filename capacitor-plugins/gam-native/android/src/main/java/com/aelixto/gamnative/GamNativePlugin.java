@@ -65,6 +65,42 @@ public class GamNativePlugin extends Plugin {
     private final Map<String, NativeAd> ads = new HashMap<>();
     private final Map<String, ScrollForwardingAdFrame> adViews = new HashMap<>();
     private ConsentInformation consentInformation;
+    private ChatKeyboardInput chatInput;
+
+    @PluginMethod
+    public void updateChatInput(PluginCall call) {
+        String id = call.getString("editorId");
+        if (id == null || id.isEmpty()) { call.reject("editorId required"); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (chatInput == null || !id.equals(chatInput.id())) {
+                    if (chatInput != null) chatInput.close();
+                    chatInput = new ChatKeyboardInput(getActivity(), id, event -> notifyListeners("chatInput", event));
+                    FrameLayout root = getActivity().findViewById(android.R.id.content);
+                    root.addView(chatInput);
+                }
+                chatInput.update(getBridge().getWebView(), call.getDouble("x", 0.0), call.getDouble("y", 0.0),
+                    call.getDouble("width", 0.0), call.getDouble("height", 0.0), call.getString("value", ""));
+                call.resolve();
+            } catch (Exception error) { call.reject("Unable to attach chat input", error); }
+        });
+    }
+
+    @PluginMethod
+    public void hideChatInput(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            if (chatInput != null && chatInput.id().equals(call.getString("editorId"))) {
+                chatInput.close();
+                chatInput = null;
+            }
+            call.resolve();
+        });
+    }
+
+    @Override protected void handleOnDestroy() {
+        if (chatInput != null) { chatInput.close(); chatInput = null; }
+        super.handleOnDestroy();
+    }
 
     @PluginMethod
     public void getInstallReferrer(PluginCall call) {

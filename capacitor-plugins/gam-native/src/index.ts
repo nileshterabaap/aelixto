@@ -1,6 +1,9 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export interface GamNativePlugin {
+  updateChatInput(options: { editorId: string; x: number; y: number; width: number; height: number; value: string }): Promise<void>;
+  hideChatInput(options: { editorId: string }): Promise<void>;
+  addListener(eventName: 'chatInput', listener: (event: { editorId: string; kind: 'text' | 'image' | 'send' | 'focus' | 'error'; value?: string; base64?: string; mimeType?: string }) => void): Promise<PluginListenerHandle>;
   /** Android Play Store attribution; empty for installs without a referrer. */
   getInstallReferrer(): Promise<{ referrer: string }>;
   /** iOS: reads only an Aelixto invitation, after explicit user permission. */

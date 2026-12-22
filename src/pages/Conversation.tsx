@@ -1,11 +1,9 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
-import { Capacitor } from "@capacitor/core";
-
-const IS_IOS_NATIVE = Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios";
 import { useParams, useNavigate } from "react-router-dom";
 import { ArrowLeft, Send, Copy, Reply, Pencil, Trash2, Check, CheckCheck, ImagePlus, Loader2, Clock, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SharedPostCard } from "@/components/messages/SharedPostCard";
+import { ChatKeyboardInput } from "@/components/messages/ChatKeyboardInput";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMessages, Message } from "@/hooks/useMessages";
@@ -254,17 +252,15 @@ const Conversation = () => {
     }
   };
 
-  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !user) return;
+  const sendImageFile = async (file: File) => {
+    if (!user) return;
+    const activeReply = replyTo;
     const isVideo = file.type.startsWith("video/");
     const url = await uploadImage(file, "posts", user.id, {
       silent: true,
       allowVideo: true,
     });
     if (!url) return;
-    const activeReply = replyTo;
     setReplyTo(null);
     const content = `${isVideo ? VIDEO_PREFIX : IMAGE_PREFIX}${url}`;
     await sendMessage(
@@ -272,10 +268,16 @@ const Conversation = () => {
     );
   };
 
+  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void sendImageFile(file);
+  };
+
   // The message shows in the chat immediately (with a clock) and is delivered
   // in the background, so the next one can be typed right away.
-  const handleSend = () => {
-    const body = newMessage.trim();
+  const handleSend = (keyboardValue?: string) => {
+    const body = (keyboardValue ?? newMessage).trim();
     if (!body) return;
 
     const activeReply = replyTo;
@@ -878,10 +880,14 @@ const Conversation = () => {
                 <ImagePlus className="h-5 w-5" />
               )}
             </Button>
-            <Input
-              placeholder="Type a message..."
+            <ChatKeyboardInput
+              key={conversationId}
+              conversationId={conversationId ?? ''}
               value={newMessage}
-              onChange={(e) => setNewMessage(e.target.value)}
+              onChange={setNewMessage}
+              onImage={file => { void sendImageFile(file); }}
+              onSend={handleSend}
+              onError={() => toast({ title: 'Sticker could not be sent', description: 'Try another sticker or send it with the photo button.' })}
               onFocus={() => {
                 // Backup for the keyboard opening: if the latest messages were
                 // on screen, keep them just above the text box.
@@ -891,25 +897,10 @@ const Conversation = () => {
                   if (el) el.scrollTop = el.scrollHeight;
                 }, 320);
               }}
-              className="flex-1"
-              // type="search" + autocomplete off suppresses Chrome Android's
-              // key/location/card autofill toolbar above the keyboard.
-              // iOS has no autofill bar, but autocorrect="off" there removes
-              // the keyboard's word suggestions — so keep them on for iPhone.
-              type={IS_IOS_NATIVE ? "text" : "search"}
-              enterKeyHint="send"
-              autoComplete="off"
-              autoCorrect={IS_IOS_NATIVE ? "on" : "off"}
-              autoCapitalize="sentences"
-              spellCheck={IS_IOS_NATIVE}
-              name={`msg-${conversationId ?? "new"}`}
-              inputMode="text"
-              data-form-type="other"
-              data-lpignore="true"
-              aria-autocomplete="none"
             />
             <Button
               type="submit"
+              aria-label="Send message"
               size="icon"
               disabled={!newMessage.trim()}
               // Keep the keyboard open after sending, like WhatsApp.

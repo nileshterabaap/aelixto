@@ -1,1 +1,2 @@
 - Android `send-intent`: shares are captured in `handleOnNewIntent` and handed to the app once each (marked `fresh`), because Capacitor never calls `setIntent()` and an already-open app kept re-reading its launch intent.
+- Chat keyboard images use Android's native input connection in GamNative and WebKit's rich editable image insertion on iOS; every event is scoped to the mounted editor, and sending reuses existing image upload/outbox, because keyboard stickers are attachments, not Unicode text.

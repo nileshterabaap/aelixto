@@ -43,3 +43,8 @@
 ## Selected security findings — December 1
 - [x] Restrict direct chat creation and thumbnail writes, validate waitlist submissions, and restrict photo listings to their owner while retaining public image links; verified live rules and signed-in chat access.
 - [ ] Four shared-content warnings remain active, not ignored: restricting short links, flags, classifications or shared previews requires owner confirmation because these reads support existing app features.
+
+## Keyboard stickers
+- [x] Add phone keyboard sticker reception and website image paste without extra controls or a paid generation service.
+- [x] Test image reception, normal text, and existing chat delivery; verify phone integrations statically. Browser checks intercepted all writes; native compilation and real keyboard tests require phone builds.
+- [ ] Confirm Genmoji and Emoji Kitchen on rebuilt iPhone and Android apps (requires user’s phones).
