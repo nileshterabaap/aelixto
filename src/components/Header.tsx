@@ -191,10 +191,8 @@ className="h-14 w-14"
             if (Math.abs(rotationRef.current - dragStartRotation.current) > 8 && dragStartX.current === null) {
               return;
             }
-            if (window.location.pathname === '/') {
+            if (location.pathname === '/') {
               window.scrollTo({ top: 0, behavior: 'smooth' });
-            } else {
-              navigate('/');
             }
             handleTap();
           }}
