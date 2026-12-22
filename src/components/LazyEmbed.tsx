@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, ReactNode } from 'react';
 import { SkeletonGate } from '@/components/embeds/SkeletonGate';
+import { embedScrollRoot, preloadMountedEmbeds } from '@/lib/embedPreload';
 
 interface LazyEmbedProps {
   children: ReactNode;
@@ -31,6 +32,7 @@ export const LazyEmbed = ({
         }
       },
       {
+        root: embedScrollRoot(containerRef.current),
         rootMargin: '2000px',
         threshold: 0.01
       }
@@ -39,6 +41,11 @@ export const LazyEmbed = ({
     preloadObserver.observe(containerRef.current);
     return () => preloadObserver.disconnect();
   }, [autoLoad, shouldLoad]);
+
+  useEffect(() => {
+    if (!shouldLoad || !containerRef.current) return;
+    return preloadMountedEmbeds(containerRef.current);
+  }, [shouldLoad]);
 
   // Content stays in DOM once loaded, wrapped in SkeletonGate for smooth fade-in.
   return (

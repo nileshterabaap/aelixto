@@ -52,3 +52,8 @@
 ## Likes display
 - [x] Remove View likes; suppress single-like summaries and show You for own likes.
 - [x] Like counts open the likers list; checked Home and post details with intercepted requests, 12 rule tests pass.
+
+## Preloading and playback handoff
+- [x] Start mounted embed downloads ahead of Home and ordinary grid scrolling; preserve X/Threads block navigation. Browser checked off-screen downloads on Home and inside the grid scroller with intercepted players.
+- [x] Keep visible neighbouring posts intact when another player starts; native pause, visible X preservation and off-screen suspension passed browser checks; 20 regression tests and platform guard pass.
+- [ ] Confirm real iPhone/Android playback and loading speed (requires rebuilt phone apps).

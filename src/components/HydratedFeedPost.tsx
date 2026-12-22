@@ -53,6 +53,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { markEmbedReady, startEmbedWatch } from "@/lib/embedReadiness";
 import { openExternalUrl } from "@/lib/openExternalUrl";
 import { markOriginalVisit } from "@/hooks/useOriginalVisitTracker";
+import { embedScrollRoot, preloadMountedEmbeds } from "@/lib/embedPreload";
 
 // Module-level cache: posts that have already completed their reveal cycle
 // skip all skeleton/transition machinery on subsequent renders (scroll back, remount, etc.)
@@ -146,6 +147,12 @@ export const HydratedFeedPost = ({ post, userId, isActive = true, startHydrated 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const embedRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const root = embedRef.current;
+    if (!isHydrated || !root) return;
+    return preloadMountedEmbeds(root);
+  }, [isHydrated, post.id]);
+
   // Only hydrate embeds that are actually near the viewport.
   // Hydrating too many posts at once keeps the main thread busy on mobile
   // and makes follow-up swipes feel delayed while momentum scrolling.
@@ -163,7 +170,7 @@ export const HydratedFeedPost = ({ post, userId, isActive = true, startHydrated 
           observer.disconnect(); // One-shot: never fires again, no re-renders during scroll
         }
       },
-      { rootMargin: HYDRATION_ROOT_MARGIN, threshold: 0 }
+      { root: embedScrollRoot(el), rootMargin: HYDRATION_ROOT_MARGIN, threshold: 0 }
     );
     observer.observe(el);
     return () => observer.disconnect();

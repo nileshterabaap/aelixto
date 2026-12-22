@@ -1,5 +1,6 @@
 import { useEffect, useRef, RefObject } from 'react';
 import { useLocation } from 'react-router-dom';
+import { shouldSuspendOnHandoff } from '@/lib/mediaHandoff';
 
 /**
  * Two-stage media lifecycle for playable media only.
@@ -369,9 +370,18 @@ function onConfirmedPlay(postId: string, playbackGeneration: number) {
       return;
     }
 
-    // Playback is exclusive: as soon as B is genuinely played, stop A even if
-    // an embed's oversized frame still intersects the viewer.
-    if (!reg.disableHardSuspend && !reg.cycleUsed) {
+    // A playback handoff must not erase neighbouring visible content. Pause
+    // supported players in place; retain destructive stopping only off-screen.
+    reg.visible = isInsideUsableViewport(el.getBoundingClientRect());
+    if (reg.visible) {
+      pauseNativeMedia(el);
+      pauseYouTubeIframes(el);
+      pauseSpotifyIframes(el);
+      pauseVimeoIframes(el);
+      // Also recover a frame hidden by an earlier off-screen suspension.
+      stageAResume(el);
+      reg.state = 'active';
+    } else if (shouldSuspendOnHandoff(reg.visible, reg.disableHardSuspend, reg.cycleUsed)) {
       stageAPause(el);
       hardSuspendIframes(el);
       reg.state = 'suspended';

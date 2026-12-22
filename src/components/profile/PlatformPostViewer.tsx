@@ -515,10 +515,10 @@ export const PlatformPostViewer = ({
                       if (posts.length <= 1) onClose();
                     }}
                     userId={user?.id}
-                    // Only the tapped post and its immediate neighbours hydrate
+                    // The tapped post and four neighbours in either direction hydrate
                     // up front. Hydrating the whole list at once pinned the main
                     // thread on mobile and pushed the anchored post out of place.
-                    startHydrated={Math.abs(absoluteIdx - initialIdx) <= 2}
+                    startHydrated={Math.abs(absoluteIdx - initialIdx) <= 4}
                     fastReveal={post.id === targetPostId}
                   />
                 </div>
