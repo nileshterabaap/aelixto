@@ -1,4 +1,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { safeFetch } from "../_shared/safeFetch.ts";
+
+// This function only ever expands Pinterest links.
+function isPinterestHost(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return host === 'pin.it' || /(^|\.)pinterest\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host);
+  } catch {
+    return false;
+  }
+}
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -21,10 +32,17 @@ serve(async (req) => {
       );
     }
 
+    if (typeof targetUrl !== 'string' || targetUrl.length > 2048 || !isPinterestHost(targetUrl)) {
+      return new Response(
+        JSON.stringify({ error: 'Not a Pinterest link' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     console.log('[expand-pin] Expanding URL:', targetUrl);
 
-    // Fetch with redirect following
-    const response = await fetch(targetUrl, {
+    // Follow redirects, checking every hop is a public address
+    const response = await safeFetch(targetUrl, {
       method: 'HEAD',
       redirect: 'follow',
     });
@@ -33,7 +51,7 @@ serve(async (req) => {
     console.log('[expand-pin] Final URL:', finalUrl);
 
     // Validate it's a Pinterest pin URL
-    if (!finalUrl.includes('pinterest.com/pin/')) {
+    if (!isPinterestHost(finalUrl) || !new URL(finalUrl).pathname.includes('/pin/')) {
       return new Response(
         JSON.stringify({ error: 'Not a valid Pinterest pin URL' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

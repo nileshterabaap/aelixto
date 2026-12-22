@@ -1,5 +1,19 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { resolveRedditShareLink } from "../_shared/redditPublic.ts";
+import { BlockedUrlError, hostMatches, safeFetch } from "../_shared/safeFetch.ts";
+import { getCallerId, isBackendCall } from "../_shared/caller.ts";
+
+// Every request this function makes checks the destination and each redirect.
+const fetch = safeFetch;
+
+// Signed-out visitors (shared post pages) may only expand links on the
+// platforms the app embeds; signed-in people may expand any public link.
+const SHARE_LINK_HOSTS = [
+  'bit.ly', 'pin.it', 'pinterest.com', 'tiktok.com', 'facebook.com', 'fb.watch', 'fb.me',
+  'reddit.com', 'redd.it', 'threads.net', 'threads.com', 'instagram.com', 'lnkd.in',
+  'linkedin.com', 'youtu.be', 'youtube.com', 'x.com', 'twitter.com', 't.co',
+  'spotify.com', 'spotify.link', 'medium.com', 'quora.com', 'qr.ae',
+];
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -179,6 +193,20 @@ serve(async (req) => {
       );
     }
 
+    if (typeof targetUrl !== 'string' || targetUrl.length > 2048) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid or blocked URL' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!hostMatches(targetUrl, SHARE_LINK_HOSTS) && !isBackendCall(req) && !(await getCallerId(req))) {
+      return new Response(
+        JSON.stringify({ error: 'Sign in to expand this link' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     console.log('[expand-url] Expanding URL:', targetUrl);
 
     const parsedTarget = new URL(targetUrl);
@@ -241,6 +269,12 @@ serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid or blocked URL' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     console.error('[expand-url] Error:', error);
     return new Response(
       JSON.stringify({ error: 'Failed to expand URL' }),

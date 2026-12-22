@@ -1,4 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { BlockedUrlError, hostMatches, safeFetch } from "../_shared/safeFetch.ts";
+
+// Only the image hosts the app actually routes here (they refuse direct loads).
+const PROXIED_IMAGE_HOSTS = ['quoracdn.net', 'licdn.com'];
+const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -30,6 +35,10 @@ serve(async (req) => {
       });
     }
 
+    if (!hostMatches(imageUrl, PROXIED_IMAGE_HOSTS)) {
+      return new Response('Image host is not allowed', { status: 403, headers: corsHeaders });
+    }
+
     console.log(`[img-proxy] Fetching: ${imageUrl}`);
 
     let referer = 'https://www.google.com/';
@@ -45,7 +54,7 @@ serve(async (req) => {
     }
 
     // Fetch the image with browser-like headers for CDNs that block hotlinks
-    const imageResponse = await fetch(imageUrl, {
+    const imageResponse = await safeFetch(imageUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
         'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
@@ -63,7 +72,14 @@ serve(async (req) => {
     }
 
     const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+    if (!/^image\//i.test(contentType)) {
+      await imageResponse.body?.cancel().catch(() => {});
+      return new Response('Not an image', { status: 415, headers: corsHeaders });
+    }
     const imageData = await imageResponse.arrayBuffer();
+    if (imageData.byteLength > MAX_IMAGE_BYTES) {
+      return new Response('Image too large', { status: 413, headers: corsHeaders });
+    }
 
     // Return with aggressive caching headers
     return new Response(imageData, {
@@ -75,6 +91,9 @@ serve(async (req) => {
       },
     });
   } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return new Response('Image host is not allowed', { status: 403, headers: corsHeaders });
+    }
     console.error('[img-proxy] Error:', error);
     return new Response('Internal server error', { 
       status: 500,

@@ -169,26 +169,15 @@ export const SharePostSheet = ({ open, onOpenChange, postId }: SharePostSheetPro
         }
 
         if (!conversationId) {
-          const { data: newConv, error: convError } = await supabase
-            .from("conversations")
-            .insert({})
-            .select()
-            .single();
+          // One server-side call: applies blocking and message-privacy rules
+          // and creates the chat. Chats can't be created or joined by
+          // writing rows directly.
+          const { data: startedId, error: convError } = await supabase.rpc("start_conversation", {
+            _other_user_id: targetUserId,
+          });
           if (convError) throw convError;
-
-          // Insert self first: the RLS policy for adding the other participant
-          // requires the current user to already be a participant, and rows from
-          // the same multi-row statement are not visible to that check.
-          const { error: selfPartError } = await supabase
-            .from("conversation_participants")
-            .insert({ conversation_id: newConv.id, user_id: user.id });
-          if (selfPartError) throw selfPartError;
-
-          const { error: partError } = await supabase
-            .from("conversation_participants")
-            .insert({ conversation_id: newConv.id, user_id: targetUserId });
-          if (partError) throw partError;
-          conversationId = newConv.id;
+          if (!startedId) throw new Error("Failed to start conversation");
+          conversationId = startedId;
         }
 
         // Send the post as a message with a special format

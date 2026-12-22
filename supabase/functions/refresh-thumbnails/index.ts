@@ -1,4 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { hostMatches, safeFetch } from '../_shared/safeFetch.ts';
+import { isBackendCall } from '../_shared/caller.ts';
+
+// Every request this function makes checks the destination and each redirect.
+const fetch = safeFetch;
+const META_IMAGE_HOSTS = ['cdninstagram.com', 'fbcdn.net'];
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -8,6 +14,14 @@ const corsHeaders = {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Maintenance job: only this project's own backend may start it.
+  if (!isBackendCall(req)) {
+    return new Response(JSON.stringify({ error: 'Not allowed' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
   }
 
   try {
@@ -34,9 +48,7 @@ Deno.serve(async (req) => {
     const postsNeedingRefresh = (posts || []).filter(p => 
       p.thumbnail_url && 
       !p.thumbnail_url.includes('supabase.co/storage') &&
-      (p.thumbnail_url.includes('cdninstagram.com') || 
-       p.thumbnail_url.includes('fbcdn.net') ||
-       p.thumbnail_url.includes('scontent'))
+      hostMatches(p.thumbnail_url, META_IMAGE_HOSTS)
     );
 
     console.log(`[refresh-thumbnails] Found ${posts?.length || 0} total posts, ${postsNeedingRefresh.length} need refresh`);

@@ -7,6 +7,13 @@ import {
   resolveRedditShareLink,
 } from "../_shared/redditPublic.ts";
 
+import { BlockedUrlError, isPublicHttpUrl, safeFetch } from "../_shared/safeFetch.ts";
+import { callerClient, getCallerId, isBackendCall } from "../_shared/caller.ts";
+
+// Every request this function makes checks the destination and each redirect.
+const fetch = safeFetch;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -77,8 +84,45 @@ serve(async (req) => {
   }
 
   try {
-    const { postId, url, platform, previewOnly } = await req.json();
+    const body = await req.json();
+    const { postId, previewOnly } = body;
+    let { url, platform } = body;
     const isPreviewOnly = !!previewOnly || !postId;
+
+    const reject = (error: string, status: number) =>
+      new Response(JSON.stringify({ error }), {
+        status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+
+    // Previews are requested by signed-in people (composer, own grids).
+    const backendCall = isBackendCall(req);
+    const callerId = backendCall ? null : await getCallerId(req);
+    if (!backendCall && !callerId) return reject('Sign in required', 401);
+
+    // Saving onto a post: the post must be one the caller can see, and unless
+    // they own it the preview is rebuilt from the post's own saved link only.
+    if (!isPreviewOnly && !backendCall) {
+      if (typeof postId !== 'string' || !UUID_RE.test(postId)) return reject('Invalid postId', 400);
+      const { data: post } = await callerClient(req)
+        .from('posts')
+        .select('id, user_id, media_url, platform')
+        .eq('id', postId)
+        .maybeSingle();
+      if (!post) return reject('Post not found', 404);
+      if (post.user_id !== callerId) {
+        if (!post.media_url) return reject('Not allowed', 403);
+        url = post.media_url;
+        const savedPlatform = typeof post.platform === 'string' ? post.platform.toLowerCase() : null;
+        if (savedPlatform && String(platform ?? '').toLowerCase() !== savedPlatform) platform = savedPlatform;
+      }
+    }
+
+    // Links saved without "https://" are still checked as web addresses.
+    const withScheme = (raw: string) => (/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+    if (url && (typeof url !== 'string' || url.length > 2048 || !isPublicHttpUrl(withScheme(url)))) {
+      return reject('Invalid or blocked URL', 400);
+    }
 
     console.log(`[fetch-post-preview] Processing postId=${postId ?? '(preview)'}, platform=${platform}, url=${url}`);
 
@@ -381,6 +425,12 @@ serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return new Response(JSON.stringify({ error: 'Invalid or blocked URL' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     console.error('[fetch-post-preview] Error:', error);
     const message = error instanceof Error ? error.message : 'Unknown error';
     return new Response(JSON.stringify({ error: message }), {

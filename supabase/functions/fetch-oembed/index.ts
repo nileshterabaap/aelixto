@@ -1,4 +1,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { hostMatches, isPublicHttpUrl, safeFetch } from "../_shared/safeFetch.ts";
+import { getCallerId, isBackendCall } from "../_shared/caller.ts";
+
+// Every request this function makes checks the destination and each redirect.
+const fetch = safeFetch;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -67,6 +72,22 @@ serve(async (req) => {
     const { url } = await req.json();
     if (!url) {
       return new Response(JSON.stringify({ error: 'Missing url' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Only the post composer uses this, so a signed-in person is required.
+    if (!isBackendCall(req) && !(await getCallerId(req))) {
+      return new Response(JSON.stringify({ error: 'Sign in required' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    // Links typed without "https://" are still checked as web addresses.
+    const withScheme = (raw: string) => (/^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+    if (typeof url !== 'string' || url.length > 2048 || !isPublicHttpUrl(withScheme(url))) {
+      return new Response(JSON.stringify({ error: 'Invalid or blocked URL' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -181,7 +202,11 @@ serve(async (req) => {
 
       let resolvedFacebookUrl = url;
 
-      if (urlLower.includes('/share/') || urlLower.includes('fb.watch') || urlLower.includes('fb.me')) {
+      // Expand only real Facebook share links, judged by the link's host.
+      const isFacebookShareLink =
+        hostMatches(url, ['fb.watch', 'fb.me']) ||
+        (hostMatches(url, ['facebook.com']) && urlLower.includes('/share/'));
+      if (isFacebookShareLink) {
         try {
           const expanded = await fetch(url, {
             method: 'GET',
