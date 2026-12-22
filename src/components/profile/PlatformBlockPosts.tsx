@@ -29,22 +29,10 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
   const [instances, setInstances] = useState<Record<string, number>>({});
   const [neighboursReady, setNeighboursReady] = useState(false);
 
-  // Opt-in timing comparison for the X and Threads profile block viewer only.
-  // Reload without gridStart to return to the standard two-neighbour policy.
-  const [mode] = useState(() => {
-    const value = new URLSearchParams(window.location.search).get("gridStart");
-    return value === "ahead" || value === "swipe" ? value : "standard";
-  });
-  const [direction, setDirection] = useState(1);
-  const [entering, setEntering] = useState<string | null>(null);
-  const candidate = useRef<string | null>(null);
-  const preloadAnchor = mode === "ahead" ? selected : null;
-
   useEffect(() => {
-    if (mode === "swipe") return;
     const timer = setTimeout(() => setNeighboursReady(true), NEIGHBOUR_PRELOAD_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [mode, preloadAnchor]);
+  }, []);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -65,49 +53,15 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
 
   useEffect(() => {
     const container = scrollRef.current;
-    // Wait for the slots' final height: measuring them earlier made the
-    // height compensation below push the opened post two blocks away.
-    if (!container || !viewportHeight) return;
+    if (!container) return;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     const topOf = (index: number) => {
       const slot = slots.current.get(index);
       return slot ? container.scrollTop + slot.getBoundingClientRect().top - container.getBoundingClientRect().top : container.scrollTop;
     };
-    // Use the actual scroll container, including when the user swipes back.
-    // Keep the incoming instance through the snap. Drop it on a cancelled swipe.
-    const checkIncoming = () => {
-      const current = selectedRef.current;
-      const bounds = container.getBoundingClientRect();
-      let next: string | null = null;
-      for (const index of [current - 1, current + 1]) {
-        const slot = slots.current.get(index);
-        if (!slot) continue;
-        const box = slot.getBoundingClientRect();
-        const overlap = Math.min(box.bottom, bounds.bottom) - Math.max(box.top, bounds.top);
-        const id = postIds[index];
-        if (!id || overlap <= 0) continue;
-        // A played post still mounts fresh on landing, per the existing policy.
-        if (id === candidate.current || (overlap >= bounds.height / 2 && !hasPostBeenPlayed(id))) {
-          next = id;
-          break;
-        }
-      }
-      if (next !== candidate.current) {
-        candidate.current = next;
-        setEntering(next);
-      }
-    };
     const land = (index: number) => {
       const outgoing = selectedRef.current;
-      if (mode === "swipe") {
-        candidate.current = null;
-        setEntering(null);
-      }
       if (index === outgoing) return;
-      if (mode === "ahead") {
-        setDirection(Math.sign(index - outgoing));
-        setNeighboursReady(false);
-      }
       selectedRef.current = index;
       setSelected(index);
       const outgoingId = postIds[outgoing];
@@ -127,7 +81,6 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
       land(target);
     };
     const onScroll = () => {
-      if (mode === "swipe") checkIncoming();
       if (settleTimer) clearTimeout(settleTimer);
       settleTimer = setTimeout(settle, 160);
     };
@@ -197,25 +150,17 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
       container.removeEventListener("touchstart", onTouchStart);
       container.removeEventListener("touchend", onTouchEnd);
     };
-  }, [postIds, scrollRef, mode, viewportHeight]);
-
-  const shouldMount = (id: string, index: number) => {
-    if (index === selected) return true;
-    if (mode === "swipe") return entering === id && Math.abs(index - selected) === 1;
-    if (mode === "ahead" && index !== selected + direction) return false;
-    return ownsPlayer(index, selected, postIds.length, hasPostBeenPlayed(id), neighboursReady);
-  };
+  }, [postIds, scrollRef]);
 
   return postIds.map((id, index) => (
     <div
       key={id}
       ref={(node) => { if (node) slots.current.set(index, node); else slots.current.delete(index); }}
       data-block-slot={index}
-      data-grid-start={mode === "standard" ? undefined : mode}
       className="snap-start snap-always px-4 py-4"
       style={{ minHeight: viewportHeight || "100%", overflowAnchor: "none" }}
     >
-      {shouldMount(id, index) ? (
+      {ownsPlayer(index, selected, postIds.length, hasPostBeenPlayed(id), neighboursReady) ? (
         <div key={`${id}:${instances[id] || 0}`} data-grid-rank={index + 1}>
           {renderPost(index)}
         </div>
