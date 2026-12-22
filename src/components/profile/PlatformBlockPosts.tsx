@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PostSkeleton } from "@/components/PostSkeleton";
-import { hasPostBeenPlayed } from "@/lib/playedPosts";
-import { nextBlockIndex, ownsPlayer } from "./blockNavigation";
+import { nextBlockIndex } from "./blockNavigation";
 
 interface Props {
   postIds: string[];
@@ -10,14 +9,7 @@ interface Props {
   renderPost: (index: number) => ReactNode;
 }
 
-// The opened post loads alone first, so its neighbours never slow it down.
-const NEIGHBOUR_PRELOAD_DELAY_MS = 400;
-
-/**
- * The landed post and its never-played neighbours own a player. A swipe keeps
- * the incoming, already-loaded player as it is; the outgoing one is always
- * destroyed and replaced by a fresh instance, so nothing is ever revived.
- */
+/** Empty neighbours carry scroll motion; only the landed post owns a player. */
 export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPost }: Props) {
   const [selected, setSelected] = useState(Math.max(0, initialIndex));
   const selectedRef = useRef(selected);
@@ -25,14 +17,6 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
   const [viewportHeight, setViewportHeight] = useState(0);
   const busyUntil = useRef(0);
   const programmaticTarget = useRef<number | null>(null);
-  // Bumped when a post is left: a new key throws its player away for good.
-  const [instances, setInstances] = useState<Record<string, number>>({});
-  const [neighboursReady, setNeighboursReady] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setNeighboursReady(true), NEIGHBOUR_PRELOAD_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -60,12 +44,9 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
       return slot ? container.scrollTop + slot.getBoundingClientRect().top - container.getBoundingClientRect().top : container.scrollTop;
     };
     const land = (index: number) => {
-      const outgoing = selectedRef.current;
-      if (index === outgoing) return;
+      if (index === selectedRef.current) return;
       selectedRef.current = index;
       setSelected(index);
-      const outgoingId = postIds[outgoing];
-      if (outgoingId) setInstances((prev) => ({ ...prev, [outgoingId]: (prev[outgoingId] || 0) + 1 }));
     };
     const settle = () => {
       let nearest = selectedRef.current;
@@ -119,23 +100,6 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
       touchStart = undefined;
       if (Math.abs(dy) >= 55 && Math.abs(dy) > Math.abs(dx)) move(dy);
     };
-    // A neighbour above the landed post changes height when it loads or is
-    // replaced; shift by the same amount so the landed post never moves.
-    const heights = new Map<Element, number>();
-    const resizeObserver = new ResizeObserver((entries) => {
-      let shift = 0;
-      for (const entry of entries) {
-        const height = (entry.target as HTMLElement).offsetHeight;
-        const before = heights.get(entry.target);
-        heights.set(entry.target, height);
-        if (before === undefined) continue;
-        const index = Number((entry.target as HTMLElement).dataset.blockSlot);
-        if (index < selectedRef.current) shift += height - before;
-      }
-      // Mid-swipe the landing step re-aligns to its target on its own.
-      if (shift && programmaticTarget.current === null) container.scrollTop += shift;
-    });
-    slots.current.forEach((slot) => resizeObserver.observe(slot));
     container.addEventListener("scroll", onScroll, { passive: true });
     container.addEventListener("wheel", onWheel, { passive: false });
     container.addEventListener("keydown", onKey);
@@ -143,7 +107,6 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
     container.addEventListener("touchend", onTouchEnd, { passive: true });
     return () => {
       if (settleTimer) clearTimeout(settleTimer);
-      resizeObserver.disconnect();
       container.removeEventListener("scroll", onScroll);
       container.removeEventListener("wheel", onWheel);
       container.removeEventListener("keydown", onKey);
@@ -156,12 +119,11 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
     <div
       key={id}
       ref={(node) => { if (node) slots.current.set(index, node); else slots.current.delete(index); }}
-      data-block-slot={index}
       className="snap-start snap-always px-4 py-4"
       style={{ minHeight: viewportHeight || "100%", overflowAnchor: "none" }}
     >
-      {ownsPlayer(index, selected, postIds.length, hasPostBeenPlayed(id), neighboursReady) ? (
-        <div key={`${id}:${instances[id] || 0}`} data-grid-rank={index + 1}>
+      {index === selected ? (
+        <div key={id} data-grid-rank={index + 1}>
           {renderPost(index)}
         </div>
       ) : <PostSkeleton />}
