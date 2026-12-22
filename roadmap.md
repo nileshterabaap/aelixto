@@ -48,3 +48,7 @@
 - [x] Add phone keyboard sticker reception and website image paste without extra controls or a paid generation service.
 - [x] Test image reception, normal text, and existing chat delivery; verify phone integrations statically. Browser checks intercepted all writes; native compilation and real keyboard tests require phone builds.
 - [ ] Confirm Genmoji and Emoji Kitchen on rebuilt iPhone and Android apps (requires user’s phones).
+
+## Likes display
+- [x] Remove View likes; suppress single-like summaries and show You for own likes.
+- [x] Like counts open the likers list; checked Home and post details with intercepted requests, 12 rule tests pass.

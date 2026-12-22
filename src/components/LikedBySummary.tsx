@@ -91,22 +91,22 @@ export function LikedBySummary({ postId, userId, hidden = false, enabled = true 
     return () => { void supabase.removeChannel(channel); };
   }, [active, postId, userId, queryClient]);
 
-  const summary = data ? selectLikedBy(data.likes, data.profiles, followingIds, data.total, hidden) : null;
+  const summary = data ? selectLikedBy(data.likes, data.profiles, followingIds, data.total, hidden, userId) : null;
   return (
     <div ref={ref}>
       {enabled && summary && (
         <div className="px-5 pb-3 text-xs text-muted-foreground leading-relaxed break-words" onClick={event => event.stopPropagation()}>
           Liked by{' '}
-          <UsernameLink username={summary.person.username} className="font-semibold text-foreground">
-            @{summary.person.username}
-          </UsernameLink>
-          {summary.others > 0 ? (
-            <>{' '}and{' '}<Button variant="link" className="h-auto p-0 text-xs font-semibold text-foreground whitespace-normal" onClick={() => setOpen(true)}>
-              {summary.others.toLocaleString()} {summary.others === 1 ? 'other' : 'others'}
-            </Button></>
+          {summary.isYou ? (
+            <span className="font-semibold text-foreground">You</span>
           ) : (
-            <Button variant="link" className="h-auto p-0 ml-2 text-xs text-muted-foreground" onClick={() => setOpen(true)}>View likes</Button>
+            <UsernameLink username={summary.person.username} className="font-semibold text-foreground">
+              @{summary.person.username}
+            </UsernameLink>
           )}
+          {' '}and{' '}<Button variant="link" className="h-auto p-0 text-xs font-semibold text-foreground whitespace-normal" onClick={() => setOpen(true)}>
+            {summary.others.toLocaleString('en-US')} {summary.others === 1 ? 'other' : 'others'}
+          </Button>
         </div>
       )}
       <LikesSheet key={userId ?? 'public'} open={open && !hidden} onOpenChange={setOpen} postId={postId} />

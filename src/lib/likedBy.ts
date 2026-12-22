@@ -10,9 +10,13 @@ export function selectLikedBy(
   followingIds: string[],
   total: number,
   hidden = false,
+  viewerId?: string,
 ) {
-  if (hidden || total <= 0) return null;
+  if (hidden || total < 2) return null;
   const byId = new Map(profiles.map(profile => [profile.user_id, profile]));
+  if (viewerId && likes.some(like => like.user_id === viewerId)) {
+    return { person: byId.get(viewerId), isYou: true, others: total - 1 };
+  }
   const following = new Set(followingIds);
   const visible = likes.flatMap(like => {
     const profile = byId.get(like.user_id);
@@ -20,5 +24,5 @@ export function selectLikedBy(
   });
   const person = visible.find(profile => following.has(profile.user_id)) ?? visible[0];
   if (!person) return null;
-  return { person, others: Math.max(0, total - 1) };
+  return { person, isYou: false, others: total - 1 };
 }

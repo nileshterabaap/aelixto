@@ -24,6 +24,7 @@ import { EmbedSkeleton } from "@/components/EmbedSkeleton";
 
 import { usePostActions } from "@/hooks/usePostActions";
 import { LikedBySummary } from "@/components/LikedBySummary";
+import { LikesSheet } from "@/components/LikesSheet";
 import { useRepost } from "@/hooks/useReposts";
 import { CommentsDialog } from "@/components/CommentsDialog";
 import { SaveToCollectionSheet } from "@/components/saved/SaveToCollectionSheet";
@@ -120,6 +121,7 @@ export const HydratedFeedPost = ({ post, userId, isActive = true, startHydrated 
   const alreadyRevealed = revealedPostsCache.has(post.id);
 
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [likesOpen, setLikesOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [collectionSheetOpen, setCollectionSheetOpen] = useState(false);
   const [isHydrated, setIsHydrated] = useState(startHydrated || alreadyRevealed);
@@ -791,24 +793,31 @@ export const HydratedFeedPost = ({ post, userId, isActive = true, startHydrated 
       {/* Interaction Bar - tight spacing, professional layout */}
       {/* For Instagram: pull bar up to cover native action buttons */}
       <div className={`flex items-center justify-around px-3 py-3 relative z-10 bg-background ${detectedPlatform === 'instagram' ? '-mt-10' : ''}`}>
-        <motion.button
-          onClick={handleLikeClick}
-          animate={likeControls}
-          whileTap={{ scale: 0.9 }}
-          className="action-btn p-1.5 flex items-center gap-1"
-        >
-          <Heart 
-            className="h-6 w-6 stroke-[1.5]"
-            style={{ 
-              fill: isLiked ? '#ef4444' : 'none',
-              color: isLiked ? '#ef4444' : 'currentColor',
-              transition: 'fill 200ms ease, color 200ms ease',
-            }}
-          />
+        <div className="flex items-center gap-1">
+          <motion.button
+            aria-label={isLiked ? "Unlike post" : "Like post"}
+            onClick={handleLikeClick}
+            animate={likeControls}
+            whileTap={{ scale: 0.9 }}
+            className="action-btn p-1.5 flex items-center gap-1"
+          >
+            <Heart
+              className="h-6 w-6 stroke-[1.5]"
+              style={{
+                fill: isLiked ? '#ef4444' : 'none',
+                color: isLiked ? '#ef4444' : 'currentColor',
+                transition: 'fill 200ms ease, color 200ms ease',
+              }}
+            />
+          </motion.button>
           {!(post as any).hide_likes && !hideCounts && displayLikeCount > 0 && (
-            <span className="text-xs font-semibold text-muted-foreground">{displayLikeCount}</span>
+            <button
+              aria-label={`View ${displayLikeCount} ${displayLikeCount === 1 ? 'like' : 'likes'}`}
+              className="text-xs font-semibold text-muted-foreground py-1.5 pr-1.5"
+              onClick={(event) => { event.stopPropagation(); setLikesOpen(true); }}
+            >{displayLikeCount}</button>
           )}
-        </motion.button>
+        </div>
         <motion.button 
           onClick={() => {
             if (commentsDisabled) return;
@@ -880,6 +889,7 @@ export const HydratedFeedPost = ({ post, userId, isActive = true, startHydrated 
       </div>
       
       <LikedBySummary postId={post.id} userId={userId} enabled={!!post.isRealPost} hidden={hideCounts || !!(post as any).hide_likes} />
+      <LikesSheet key={userId ?? 'public'} open={likesOpen && !hideCounts && !(post as any).hide_likes} onOpenChange={setLikesOpen} postId={post.id} />
 
       {post.isRealPost && (
         <CommentsDialog 

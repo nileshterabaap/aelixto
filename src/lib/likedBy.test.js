@@ -22,7 +22,24 @@ describe('liked-by selection', () => {
   test('hides the summary for no likes', () => {
     expect(selectLikedBy([], [], [], 0)).toBeNull();
   });
-  test('a single like has no others', () => {
-    expect(selectLikedBy(likes.slice(0, 1), profiles, [], 1)?.others).toBe(0);
+  test('a single like never shows a summary', () => {
+    expect(selectLikedBy(likes.slice(0, 1), profiles, [], 1)).toBeNull();
+    expect(selectLikedBy(likes.slice(0, 1), profiles, [], 1, false, 'new')).toBeNull();
+  });
+  test('at two likes the viewer is You with one other, ahead of a followed liker', () => {
+    expect(selectLikedBy(likes, profiles, ['friend'], 2, false, 'new')).toMatchObject({ isYou: true, others: 1 });
+  });
+  test('the viewer plus 2724 others is 2725 total likes', () => {
+    expect(selectLikedBy(likes, profiles, ['friend'], 2725, false, 'new')).toMatchObject({ isYou: true, others: 2724 });
+  });
+  test('does not say You if the viewer did not like the post', () => {
+    expect(selectLikedBy(likes, profiles, ['friend'], 2, false, 'someone-else')).toMatchObject({ isYou: false, person: profiles[1], others: 1 });
+  });
+  test('You needs a real like, not a profile lookup, and hidden counts still hide it', () => {
+    expect(selectLikedBy(likes, [], [], 2, false, 'new')).toMatchObject({ isYou: true, others: 1 });
+    expect(selectLikedBy(likes, profiles, [], 2, true, 'new')).toBeNull();
+  });
+  test('unliking back to one total like removes the summary', () => {
+    expect(selectLikedBy([{ user_id: 'friend' }], profiles, ['friend'], 1, false, 'new')).toBeNull();
   });
 });
