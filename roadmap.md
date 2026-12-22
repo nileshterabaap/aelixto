@@ -57,8 +57,3 @@
 - [x] Start mounted embed downloads ahead of Home and ordinary grid scrolling; preserve X/Threads block navigation. Browser checked off-screen downloads on Home and inside the grid scroller with intercepted players.
 - [x] Keep visible neighbouring posts intact when another player starts; native pause, visible X preservation and off-screen suspension passed browser checks; 20 regression tests and platform guard pass.
 - [ ] Confirm real iPhone/Android playback and loading speed (requires rebuilt phone apps).
-
-## Faster X and Threads grid swipes
-- [x] Prepare immediate neighbouring embeds, retain the arriving player, and replace the departed instance; shorten swipe settling.
-- [x] Browser checked X and Threads prepared-player reuse, fresh departure, bounded mounting, keyboard/touch/wheel navigation with simulated platforms; 23 rule tests and platform guard pass.
-- [ ] Confirm typical 1–2 second loading on iPhone/Android (requires new phone builds and real platform responses).

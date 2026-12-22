@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PostSkeleton } from "@/components/PostSkeleton";
-import { isPreparedBlock, landPreparedBlock, nextBlockIndex } from "./blockNavigation";
-import { preloadMountedEmbeds } from "@/lib/embedPreload";
+import { nextBlockIndex } from "./blockNavigation";
 
 interface Props {
   postIds: string[];
@@ -10,24 +9,14 @@ interface Props {
   renderPost: (index: number) => ReactNode;
 }
 
-/** Keep adjacent embeds ready; replace the departed instance after each landing. */
+/** Empty neighbours carry scroll motion; only the landed post owns a player. */
 export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPost }: Props) {
-  const [{ selected, generations }, setNavigation] = useState({
-    selected: Math.max(0, initialIndex),
-    generations: {} as Record<number, number>,
-  });
+  const [selected, setSelected] = useState(Math.max(0, initialIndex));
   const selectedRef = useRef(selected);
   const slots = useRef(new Map<number, HTMLDivElement>());
   const [viewportHeight, setViewportHeight] = useState(0);
   const busyUntil = useRef(0);
   const programmaticTarget = useRef<number | null>(null);
-
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-    // The existing post preloader also handles SDK-inserted lazy frames.
-    return preloadMountedEmbeds(container);
-  }, [scrollRef]);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -57,7 +46,7 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
     const land = (index: number) => {
       if (index === selectedRef.current) return;
       selectedRef.current = index;
-      setNavigation((state) => landPreparedBlock(state, index));
+      setSelected(index);
     };
     const settle = () => {
       let nearest = selectedRef.current;
@@ -74,13 +63,13 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
     };
     const onScroll = () => {
       if (settleTimer) clearTimeout(settleTimer);
-      settleTimer = setTimeout(settle, 80);
+      settleTimer = setTimeout(settle, 160);
     };
     const move = (direction: number) => {
       if (Date.now() < busyUntil.current) return;
       const target = nextBlockIndex(selectedRef.current, direction, postIds.length);
       if (target === selectedRef.current) return;
-      busyUntil.current = Date.now() + 350;
+      busyUntil.current = Date.now() + 650;
       programmaticTarget.current = target;
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       container.scrollTo({ top: topOf(target), behavior: reducedMotion ? "instant" as ScrollBehavior : "smooth" });
@@ -133,13 +122,8 @@ export function PlatformBlockPosts({ postIds, initialIndex, scrollRef, renderPos
       className="snap-start snap-always px-4 py-4"
       style={{ minHeight: viewportHeight || "100%", overflowAnchor: "none" }}
     >
-      {isPreparedBlock(index, selected) ? (
-        <div
-          key={`${id}-${generations[index] || 0}`}
-          data-grid-rank={index === selected ? index + 1 : undefined}
-          aria-hidden={index !== selected ? true : undefined}
-          ref={(node) => { if (node) node.inert = index !== selected; }}
-        >
+      {index === selected ? (
+        <div key={id} data-grid-rank={index + 1}>
           {renderPost(index)}
         </div>
       ) : <PostSkeleton />}
