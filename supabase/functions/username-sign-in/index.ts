@@ -10,7 +10,7 @@ import { adminClient } from '../_shared/caller.ts'
  * The one exception proves ownership first: an unverified account's email is
  * returned only after the correct password, to continue email verification.
  */
-const Username = z.string().trim().regex(/^@?[a-zA-Z][a-zA-Z0-9._]{2,29}$/)
+const Username = z.string().trim().regex(/^@?[a-zA-Z0-9_.]{3,30}$/)
 const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('sign-in'), username: Username, password: z.string().min(1).max(72) }),
   z.object({ action: z.literal('reset'), username: Username, redirectTo: z.string().max(300).optional() }),
