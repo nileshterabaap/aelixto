@@ -22,6 +22,12 @@ async function hmac(message: string): Promise<string> {
     .join('')
 }
 
+/** Stored or thrown text is shown as plain text, never as page code. */
+function esc(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+}
+
 function htmlPage(title: string, body: string, color = '#111') {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#f9fafb;margin:0;padding:40px 20px;color:${color};display:flex;align-items:center;justify-content:center;min-height:100vh;}
@@ -74,7 +80,7 @@ Deno.serve(async (req) => {
       return new Response(
         htmlPage(
           'Already resolved',
-          `<p>This report was already resolved as <strong>${report.resolution}</strong>.</p>`
+          `<p>This report was already resolved as <strong>${esc(report.resolution)}</strong>.</p>`
         ),
         { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
       )
@@ -192,7 +198,7 @@ Deno.serve(async (req) => {
     })
   } catch (e) {
     console.error('moderate-report error', e)
-    return new Response(htmlPage('Error', `<p>${(e as Error).message}</p>`, '#dc2626'), {
+    return new Response(htmlPage('Error', '<p>Something went wrong. Please try the link again.</p>', '#dc2626'), {
       status: 500,
       headers: { 'Content-Type': 'text/html; charset=utf-8' },
     })

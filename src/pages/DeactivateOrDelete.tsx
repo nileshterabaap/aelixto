@@ -53,7 +53,9 @@ const DeactivateOrDelete = () => {
         return;
       }
     }
-    const { data, error } = await supabase.functions.invoke("delete-account", { body: { confirm: "DELETE" } });
+    const { data, error } = await supabase.functions.invoke("delete-account", {
+      body: hasPassword ? { confirm: "DELETE", password: deleteText } : { confirm: "DELETE" },
+    });
     if (error || !(data as { ok?: boolean } | null)?.ok) {
       setDeleting(false);
       toast({ title: "Couldn't delete account", description: "Please check your connection and try again.", variant: "destructive" });

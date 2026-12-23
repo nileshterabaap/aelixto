@@ -2,6 +2,11 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 
 import { checkInstagramSource, clearRestoredSourceAlerts } from "../_shared/sourceAvailability.ts";
+import { callerClient, getCallerId, isBackendCall } from "../_shared/caller.ts";
+
+// Someone who does not own a post can ask for a re-check only this often.
+const RECHECK_COOLDOWN_MS = 10 * 60 * 1000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -229,6 +234,16 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
+    // Only signed-in people and this project's own backend may ask for a check.
+    const backendCall = isBackendCall(req);
+    const callerId = backendCall ? null : await getCallerId(req);
+    if (!backendCall && !callerId) {
+      return new Response(JSON.stringify({ error: "Sign in required" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const body = await req.json().catch(() => ({} as any));
     const { postId, url, platform } = body || {};
 
@@ -241,7 +256,7 @@ serve(async (req) => {
       });
     }
 
-    if (!postId || typeof postId !== "string") {
+    if (!postId || typeof postId !== "string" || !UUID_RE.test(postId)) {
       return new Response(JSON.stringify({ error: "postId required" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -255,7 +270,7 @@ serve(async (req) => {
 
     const { data: post, error } = await supabase
       .from("posts")
-      .select("id,user_id,platform,media_url,thumbnail_url,title,content,broken_check_count,broken_first_seen_at")
+      .select("id,user_id,platform,media_url,thumbnail_url,title,content,broken_check_count,broken_first_seen_at,last_validated_at")
       .eq("id", postId)
       .maybeSingle();
 
@@ -264,6 +279,24 @@ serve(async (req) => {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (!backendCall && post.user_id !== callerId) {
+      // A viewer can only re-check a post they are allowed to see, and not
+      // repeatedly: the result always comes from the post's own saved link.
+      const { data: visible } = await callerClient(req).from("posts").select("id").eq("id", postId).maybeSingle();
+      if (!visible) {
+        return new Response(JSON.stringify({ error: "post not found" }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const last = post.last_validated_at ? Date.parse(post.last_validated_at) : 0;
+      if (last && Date.now() - last < RECHECK_COOLDOWN_MS) {
+        return new Response(JSON.stringify({ verdict: "unknown", deleted: false, skipped: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
     const result = await processPost(supabase, post as any);

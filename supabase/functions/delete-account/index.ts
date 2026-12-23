@@ -49,6 +49,23 @@ const USER_ROWS: Array<[string, string]> = [
 
 const UPLOAD_BUCKETS = ["avatars", "covers", "posts"];
 
+// How recently the password must have been typed for the session to count as proof.
+const PASSWORD_PROOF_SECONDS = 10 * 60;
+
+/** When this session's password was typed, in seconds since 1970, or null. */
+function passwordTypedAt(token: string): number | null {
+  try {
+    const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    const entry = (Array.isArray(claims.amr) ? claims.amr : []).find(
+      (a: { method?: string }) => a?.method === "password",
+    );
+    return typeof entry?.timestamp === "number" ? entry.timestamp : null;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -63,11 +80,30 @@ Deno.serve(async (req) => {
   const uid = userData?.user?.id;
   if (userErr || !uid) return json({ error: "Not signed in" }, 401);
 
-  let body: { confirm?: string } = {};
+  let body: { confirm?: string; password?: string } = {};
   try {
     body = await req.json();
   } catch {
     /* empty body */
+  }
+
+  // An account with a password is deleted only by someone who just proved they
+  // know it: the password sent with this request, or a sign-in with it moments ago.
+  // A signed-in session alone (for example a stolen one) is not enough.
+  const email = userData.user?.email;
+  const hasPassword = !!email && (userData.user?.identities ?? []).some((i) => i.provider === "email");
+  if (hasPassword) {
+    const typedAt = passwordTypedAt(token);
+    let proven = typedAt !== null && Date.now() / 1000 - typedAt <= PASSWORD_PROOF_SECONDS;
+    if (!proven && typeof body.password === "string" && body.password.length > 0 && body.password.length <= 72) {
+      const visitor = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: check, error: checkErr } = await visitor.auth.signInWithPassword({ email: email!, password: body.password });
+      proven = !checkErr && check.user?.id === uid;
+      if (proven) await visitor.auth.signOut({ scope: "local" }).catch(() => {});
+    }
+    if (!proven) return json({ error: "Password required" }, 403);
   }
   if (body.confirm !== "DELETE") return json({ error: "Confirmation missing" }, 400);
 
