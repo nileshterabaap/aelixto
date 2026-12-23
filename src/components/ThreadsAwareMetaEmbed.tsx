@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { UniversalMetaEmbed } from '@/components/UniversalMetaEmbed';
 import { OgCardFallback } from '@/components/OgCardFallback';
 import { ThreadsEmbed, isThreadsUrl, buildThreadsEmbedSrc } from '@/components/embeds/ThreadsEmbed';
+import { LinkedInNativeEmbed } from '@/components/embeds/LinkedInNativeCard';
+import { LINKEDIN_FRAME_BLOCKED, linkedInPostUrn } from '@/lib/linkedinPostData';
 import {
   isThreadsShareUrl,
   getCachedThreadsShareUrl,
@@ -79,6 +81,10 @@ export const ThreadsAwareMetaEmbed = (props: {
   }
   if (isThreadsUrl(props.url) && buildThreadsEmbedSrc(props.url)) {
     return <ThreadsEmbed {...props} />;
+  }
+  // iPhone app: LinkedIn's frame stays blank there, so the app draws the post.
+  if (LINKEDIN_FRAME_BLOCKED && linkedInPostUrn(props.url)) {
+    return <LinkedInNativeEmbed url={props.url} postId={props.postId} />;
   }
   return <UniversalMetaEmbed {...(props as any)} />;
 };

@@ -76,7 +76,7 @@ export const AccountSwitcherHost = () => {
 
   return (
     <Sheet open={open} onOpenChange={(o) => !pendingId && setOpen(o)}>
-      <SheetContent side="bottom" className="z-[100] p-0 rounded-t-2xl flex flex-col gap-0 border-t pb-[var(--safe-bottom)]">
+      <SheetContent side="bottom" className="z-[100] p-0 rounded-t-2xl flex flex-col gap-0 border-t pb-[var(--safe-bottom)] select-none [-webkit-touch-callout:none]">
         <SheetHeader className="px-4 py-3 border-b">
           <SheetTitle className="text-center">Switch account</SheetTitle>
         </SheetHeader>

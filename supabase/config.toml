@@ -9,6 +9,8 @@ project_id = "hhotresssetunubidrth"
     verify_jwt = false
   [functions.expand-pin]
     verify_jwt = false
+  [functions.linkedin-embed-page]
+    verify_jwt = false
   [functions.reddit-embed-page]
     verify_jwt = false
   [functions.expand-url]
