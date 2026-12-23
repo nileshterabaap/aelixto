@@ -883,7 +883,7 @@ export const HydratedFeedPost = ({ post, userId, isActive = true, startHydrated 
           }}
           onPointerUp={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
           onPointerLeave={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
-          className="action-btn p-1.5"
+          className="action-btn p-1.5 select-none [-webkit-touch-callout:none]"
         >
           <Bookmark 
             className="h-6 w-6 stroke-[1.5]"

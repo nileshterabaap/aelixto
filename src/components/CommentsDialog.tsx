@@ -69,7 +69,7 @@ const CommentItem = ({
   return (
     <div
       ref={ref}
-      className={`flex gap-3 rounded-lg transition-colors ${isReply ? 'ml-12 mt-3' : ''} ${highlighted ? 'bg-primary/10 ring-1 ring-primary/30 p-2 -m-0.5' : ''}`}
+      className={`flex gap-3 rounded-lg transition-colors ${canDelete ? 'select-none [-webkit-touch-callout:none]' : ''} ${isReply ? 'ml-12 mt-3' : ''} ${highlighted ? 'bg-primary/10 ring-1 ring-primary/30 p-2 -m-0.5' : ''}`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}

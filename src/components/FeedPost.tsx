@@ -369,7 +369,7 @@ export const FeedPost = ({ post, userId }: FeedPostProps) => {
               onPointerLeave={cancelLikeLongPress}
               onPointerCancel={cancelLikeLongPress}
               onContextMenu={(e) => e.preventDefault()}
-              className="action-btn p-2 active:scale-90 transition-transform flex items-center gap-1"
+              className="action-btn p-2 active:scale-90 transition-transform flex items-center gap-1 select-none [-webkit-touch-callout:none]"
             >
               <Heart 
                 className={`h-7 w-7 stroke-[1.5] ${
@@ -803,7 +803,7 @@ export const FeedPost = ({ post, userId }: FeedPostProps) => {
             onPointerLeave={cancelLikeLongPress}
             onPointerCancel={cancelLikeLongPress}
             onContextMenu={(e) => e.preventDefault()}
-            className="action-btn p-2 active:scale-90 transition-transform flex items-center gap-1"
+            className="action-btn p-2 active:scale-90 transition-transform flex items-center gap-1 select-none [-webkit-touch-callout:none]"
           >
             <Heart 
               className={`h-7 w-7 stroke-[1.5] ${
