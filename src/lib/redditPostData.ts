@@ -1,4 +1,6 @@
 import { CapacitorHttp } from "@capacitor/core";
+import { supabase } from "@/integrations/supabase/client";
+import { parseRedditEmbedPage, toRedditEmbedPageUrl } from "./redditEmbedPage";
 
 /**
  * iPhone app only: Reddit refuses to show its player inside the app
@@ -204,6 +206,46 @@ async function fetchSubredditIcon(subreddit: string): Promise<string | null> {
   }
 }
 
+/** Route 1: Reddit's plain post data, read by the phone itself. */
+async function fromJson(canonical: string): Promise<RedditPostData | null> {
+  try {
+    const jsonUrl = toRedditJsonUrl(canonical);
+    const res = jsonUrl ? await getJson(jsonUrl) : null;
+    const parsed = res ? parseRedditPostJson(res.data) : null;
+    if (parsed) parsed.subredditIcon = await fetchSubredditIcon(parsed.subreddit);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** Route 2: Reddit's public post page, read by the phone itself. */
+async function fromEmbedPage(canonical: string): Promise<RedditPostData | null> {
+  try {
+    const pageUrl = toRedditEmbedPageUrl(canonical);
+    if (!pageUrl) return null;
+    const res = await withTimeout(
+      CapacitorHttp.get({ url: pageUrl, headers: { ...HEADERS, Accept: "text/html" }, responseType: "text" }),
+      8000,
+    );
+    if (res.status < 200 || res.status >= 300) return null;
+    return parseRedditEmbedPage(res.data, canonical);
+  } catch {
+    return null;
+  }
+}
+
+/** Route 3: the same public post page, read by Aelixto's server (signed-in people only). */
+async function fromServer(url: string): Promise<RedditPostData | null> {
+  try {
+    const { data, error } = await withTimeout(supabase.functions.invoke("reddit-embed-page", { body: { url } }), 12000);
+    if (error || !data?.html) return null;
+    return parseRedditEmbedPage(data.html, data.canonicalUrl || url);
+  } catch {
+    return null;
+  }
+}
+
 export function fetchRedditPost(url: string): Promise<RedditPostData | null> {
   const cached = getCachedRedditPost(url);
   if (cached) return Promise.resolve(cached);
@@ -212,13 +254,11 @@ export function fetchRedditPost(url: string): Promise<RedditPostData | null> {
 
   const job = (async () => {
     try {
-      const canonical = await resolveCanonical(url);
-      const jsonUrl = canonical ? toRedditJsonUrl(canonical) : null;
-      if (!jsonUrl) return null;
-      const res = await getJson(jsonUrl);
-      const parsed = res ? parseRedditPostJson(res.data) : null;
+      const canonical = await resolveCanonical(url).catch(() => null);
+      const parsed =
+        (canonical ? (await fromJson(canonical)) || (await fromEmbedPage(canonical)) : null) ||
+        (await fromServer(canonical || url));
       if (!parsed) return null;
-      parsed.subredditIcon = await fetchSubredditIcon(parsed.subreddit);
       memory.set(url, parsed);
       writeStore(url, parsed);
       return parsed;

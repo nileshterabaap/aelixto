@@ -157,8 +157,8 @@ export function parseRedditEmbedHtml(html: string, canonicalUrl: string): Reddit
   return { canonicalUrl, title, author, subreddit, body, thumbnail, type, deleted, aspectRatio };
 }
 
-/** Reads a post's public details from Reddit's official embed page. */
-export async function fetchRedditEmbedDetails(rawUrl: string): Promise<RedditEmbedDetails | null> {
+/** Downloads Reddit's official embed page for a post (share links are expanded first). */
+export async function fetchRedditEmbedHtml(rawUrl: string): Promise<{ canonicalUrl: string; html: string } | null> {
   const canonical = await resolveRedditShareLink(rawUrl);
   if (!canonical) return null;
   const embedUrl = canonical.replace('https://www.reddit.com/', 'https://embed.reddit.com/') + '?showmedia=true';
@@ -168,13 +168,19 @@ export async function fetchRedditEmbedDetails(rawUrl: string): Promise<RedditEmb
         headers: { 'User-Agent': ua, 'Accept': 'text/html,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.9' },
       });
       if (!res.ok) { await res.body?.cancel().catch(() => {}); continue; }
-      const parsed = parseRedditEmbedHtml(await res.text(), canonical);
-      if (parsed) return parsed;
+      const html = await res.text();
+      if (/embed-container/.test(html)) return { canonicalUrl: canonical, html };
     } catch {
       // try the next agent
     }
   }
   return null;
+}
+
+/** Reads a post's public details from Reddit's official embed page. */
+export async function fetchRedditEmbedDetails(rawUrl: string): Promise<RedditEmbedDetails | null> {
+  const page = await fetchRedditEmbedHtml(rawUrl);
+  return page ? parseRedditEmbedHtml(page.html, page.canonicalUrl) : null;
 }
 
 /** Text Reddit shows to crawlers instead of the real post — never store it. */
