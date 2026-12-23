@@ -2,6 +2,9 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 
 import { checkInstagramSource, clearRestoredSourceAlerts } from "../_shared/sourceAvailability.ts";
+import { safeFetch } from "../_shared/safeFetch.ts";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { isBackendCall } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +19,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 8000) 
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal, redirect: "follow" });
+    return await safeFetch(url, { ...init, signal: ctrl.signal, redirect: "follow" });
   } finally {
     clearTimeout(t);
   }
@@ -213,6 +216,12 @@ async function validate(platform: string | null, url: string | null): Promise<Ch
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  // A scheduled job: only the scheduler and this project's own backend may start it.
+  if (!isBackendCall(req)) {
+    const denied = authenticateCronRequest(req);
+    if (denied) return denied;
+  }
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

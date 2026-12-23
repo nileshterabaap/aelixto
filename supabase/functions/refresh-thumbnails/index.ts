@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { hostMatches, safeFetch } from '../_shared/safeFetch.ts';
 import { isBackendCall } from '../_shared/caller.ts';
+import { downloadImage } from '../_shared/imageDownload.ts';
 
 // Every request this function makes checks the destination and each redirect.
 const fetch = safeFetch;
@@ -162,31 +163,12 @@ Deno.serve(async (req) => {
 
 async function storeThumbnailPermanently(supabase: any, postId: string, imageUrl: string): Promise<string | null> {
   try {
-    const imageResponse = await fetch(imageUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
-    });
-
-    if (!imageResponse.ok) {
-      console.log(`[refresh-thumbnails] Failed to download image: ${imageResponse.status}`);
+    const image = await downloadImage(imageUrl);
+    if (!image) {
+      console.log(`[refresh-thumbnails] No usable image for ${postId}`);
       return null;
     }
-
-    const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
-    const imageData = await imageResponse.arrayBuffer();
-    
-    // Validate image size
-    if (imageData.byteLength < 1000) {
-      console.log(`[refresh-thumbnails] Image too small (${imageData.byteLength} bytes) for ${postId}`);
-      return null;
-    }
-
-    console.log(`[refresh-thumbnails] Downloaded ${imageData.byteLength} bytes for ${postId}`);
-
-    let ext = 'jpg';
-    if (contentType.includes('png')) ext = 'png';
-    else if (contentType.includes('webp')) ext = 'webp';
+    const { data: imageData, contentType, ext } = image;
 
     const filePath = `thumbnails/${postId}.${ext}`;
 

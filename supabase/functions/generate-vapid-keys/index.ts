@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { isBackendCall } from "../_shared/caller.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,6 +66,14 @@ Deno.serve(async (req) => {
           message: "VAPID keys already configured" 
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Creating the signing keys is a one-time setup step for the backend only.
+    if (!isBackendCall(req)) {
+      return new Response(
+        JSON.stringify({ error: "Push notifications are not set up" }),
+        { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 

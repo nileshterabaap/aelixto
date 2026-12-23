@@ -25,10 +25,12 @@ Deno.serve(async (req) => {
 
   let email = ''
   let code = ''
+  let password = ''
   try {
     const body = await req.json()
     email = (body.email || '').toString().trim().toLowerCase()
     code = (body.code || '').toString().trim()
+    password = typeof body.password === 'string' ? body.password : ''
   } catch {
     return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
       status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -80,12 +82,22 @@ Deno.serve(async (req) => {
   }
 
   // Success: mark profile verified, delete OTP
-  const { data: usersList } = await supabase.auth.admin.listUsers()
+  const { data: usersList } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 })
   const authUser = usersList?.users?.find((u) => (u.email || '').toLowerCase() === email)
 
   if (authUser) {
     // Confirm email in auth.users so the user can sign in
-    await supabase.auth.admin.updateUserById(authUser.id, { email_confirm: true })
+    // The person who proved they own the email also sets the password, but
+    // only while the account is still unconfirmed.
+    const setPassword = !authUser.email_confirmed_at && password.length >= 6 && password.length <= 72
+    const { error: confirmErr } = await supabase.auth.admin.updateUserById(
+      authUser.id,
+      setPassword ? { email_confirm: true, password } : { email_confirm: true },
+    )
+    // A refused password must never leave the email unconfirmed.
+    if (confirmErr && setPassword) {
+      await supabase.auth.admin.updateUserById(authUser.id, { email_confirm: true })
+    }
     await supabase
       .from('profiles')
       .update({ email_verified: true })

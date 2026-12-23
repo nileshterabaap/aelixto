@@ -3,3 +3,6 @@
 - A username is turned into its email only inside backend functions (`username-sign-in`), never returned to the app; `get_email_for_username` is callable by the backend alone, because usernames are public and emails are private.
 - `delete-account` deletes a password account only with proof of the password (sent with the request, or a password sign-in within the last 10 minutes read from the session token), because a signed-in session alone may be stolen.
 - `validate-post-source` re-checks a post only from its own saved link; non-owners must be able to see the post and are limited to one re-check per 10 minutes.
+- Pictures saved to storage are downloaded only through `_shared/imageDownload.ts` (public address, allowed image types, size cap); scheduled functions accept only the managed scheduler (`_shared/cron-auth.ts`, generated) or a backend call, because anyone can replay the public key.
+- Database helpers that take a person's id (`are_blocked`, `has_role`, `is_conversation_participant`, `can_view_follow_list`) answer signed-in and signed-out callers only about themselves; new helpers used in access rules must do the same.
+- Sign-up: the password of an unconfirmed account is set only by whoever enters the emailed code (`verify-signup-otp`), never by a repeated sign-up request.

@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { hostMatches, safeFetch } from '../_shared/safeFetch.ts';
 import { isBackendCall } from '../_shared/caller.ts';
+import { downloadImage } from '../_shared/imageDownload.ts';
 
 // The only sites this job refreshes pictures for.
 const SOURCE_HOSTS = ['instagram.com', 'facebook.com', 'fb.watch', 'fb.me'];
@@ -28,32 +29,12 @@ async function storeThumbnailPermanently(supabase: any, postId: string, imageUrl
   try {
     console.log(`[backfill] Downloading: ${imageUrl.substring(0, 80)}...`);
     
-    const imageResponse = await safeFetch(imageUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
-      },
-    });
-
-    if (!imageResponse.ok) {
-      console.log(`[backfill] Download failed: ${imageResponse.status}`);
+    const image = await downloadImage(imageUrl, { 'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8' });
+    if (!image) {
+      console.log('[backfill] No usable image');
       return null;
     }
-
-    const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
-    const imageData = await imageResponse.arrayBuffer();
-    
-    // Validate image size
-    if (imageData.byteLength < 1000) {
-      console.log(`[backfill] Image too small (${imageData.byteLength} bytes)`);
-      return null;
-    }
-
-    console.log(`[backfill] Downloaded ${imageData.byteLength} bytes`);
-
-    let ext = 'jpg';
-    if (contentType.includes('png')) ext = 'png';
-    else if (contentType.includes('webp')) ext = 'webp';
+    const { data: imageData, contentType, ext } = image;
 
     const filePath = `thumbnails/${postId}.${ext}`;
 

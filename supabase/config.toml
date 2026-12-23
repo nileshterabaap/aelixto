@@ -1,6 +1,8 @@
 project_id = "hhotresssetunubidrth"
 
 [functions]
+  [functions.sweep-broken-posts]
+    verify_jwt = false
   [functions.auth-email-hook]
     verify_jwt = false
   [functions.process-email-queue]

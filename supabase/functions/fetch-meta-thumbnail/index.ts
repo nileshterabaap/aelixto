@@ -1,64 +1,19 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { getCallerId, isBackendCall } from '../_shared/caller.ts';
+import { downloadImage } from '../_shared/imageDownload.ts';
+import { hostMatches, isPublicHttpUrl } from '../_shared/safeFetch.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// SSRF Protection: Validate URLs to prevent internal network access
-function isValidExternalUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    
-    // Only allow HTTP/HTTPS protocols
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      console.log('[fetch-meta-thumbnail] Rejected non-HTTP protocol:', parsed.protocol);
-      return false;
-    }
-    
-    const hostname = parsed.hostname.toLowerCase();
-    
-    // Block localhost and common internal hostnames
-    const blockedHostnames = [
-      'localhost', 
-      'metadata.google.internal',
-      'metadata.google',
-      '169.254.169.254',
-      'instance-data',
-    ];
-    
-    if (blockedHostnames.includes(hostname)) {
-      console.log('[fetch-meta-thumbnail] Rejected blocked hostname:', hostname);
-      return false;
-    }
-    
-    // Block private IP ranges
-    const privateIpPatterns = [
-      /^127\./, // Loopback
-      /^10\./, // Class A private
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./, // Class B private
-      /^192\.168\./, // Class C private
-      /^169\.254\./, // Link-local
-      /^0\./, // Current network
-      /^::1$/, // IPv6 loopback
-      /^fc00:/, // IPv6 unique local
-      /^fe80:/, // IPv6 link-local
-      /^fd/, // IPv6 private
-    ];
-    
-    for (const pattern of privateIpPatterns) {
-      if (pattern.test(hostname)) {
-        console.log('[fetch-meta-thumbnail] Rejected private IP:', hostname);
-        return false;
-      }
-    }
-    
-    return true;
-  } catch {
-    console.log('[fetch-meta-thumbnail] Failed to parse URL');
-    return false;
-  }
-}
+// The only sites this function looks posts up for, per platform.
+const PLATFORM_HOSTS: Record<string, string[]> = {
+  instagram: ['instagram.com', 'instagr.am'],
+  facebook: ['facebook.com', 'fb.watch', 'fb.me'],
+  twitter: ['twitter.com', 'x.com'],
+};
 
 // Store thumbnail permanently in Supabase storage to avoid CDN expiration
 async function storeThumbnailPermanently(imageUrl: string): Promise<string | null> {
@@ -68,31 +23,12 @@ async function storeThumbnailPermanently(imageUrl: string): Promise<string | nul
     
     console.log(`[fetch-meta-thumbnail] Downloading and storing thumbnail: ${imageUrl.substring(0, 60)}...`);
     
-    const imageResponse = await fetch(imageUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      },
-    });
-
-    if (!imageResponse.ok) {
-      console.error(`[fetch-meta-thumbnail] Failed to download image: ${imageResponse.status}`);
+    const image = await downloadImage(imageUrl);
+    if (!image) {
+      console.error('[fetch-meta-thumbnail] No usable image');
       return null;
     }
-
-    const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
-    const imageData = await imageResponse.arrayBuffer();
-    
-    // Check if we got actual image data
-    if (imageData.byteLength < 1000) {
-      console.error(`[fetch-meta-thumbnail] Image too small (${imageData.byteLength} bytes), likely empty`);
-      return null;
-    }
-
-    // Determine file extension
-    let ext = 'jpg';
-    if (contentType.includes('png')) ext = 'png';
-    else if (contentType.includes('webp')) ext = 'webp';
-    else if (contentType.includes('heic')) ext = 'jpg'; // Convert HEIC to jpg extension
+    const { data: imageData, contentType, ext } = image;
 
     const filePath = `thumbnails/${thumbnailId}.${ext}`;
 
@@ -104,7 +40,7 @@ async function storeThumbnailPermanently(imageUrl: string): Promise<string | nul
     const { error: uploadError } = await supabase.storage
       .from('post-thumbnails')
       .upload(filePath, imageData, {
-        contentType: contentType.includes('heic') ? 'image/jpeg' : contentType,
+        contentType,
         upsert: true,
       });
 
@@ -132,17 +68,26 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { url, platform } = await req.json();
-    
-    if (!url) {
+    // Only signed-in people (and this project's own backend) may ask.
+    if (!isBackendCall(req) && !(await getCallerId(req))) {
+      return new Response(
+        JSON.stringify({ error: 'Sign in required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const { url, platform } = await req.json().catch(() => ({}));
+
+    if (!url || typeof url !== 'string' || url.length > 2048) {
       return new Response(
         JSON.stringify({ error: 'Missing URL' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    // SSRF Protection: Validate URL before fetching
-    if (!isValidExternalUrl(url)) {
+    // The link must be a post on the platform it claims to be from.
+    const hosts = PLATFORM_HOSTS[String(platform)];
+    if (!hosts || !isPublicHttpUrl(url) || !hostMatches(url, hosts)) {
       return new Response(
         JSON.stringify({ error: 'Invalid or blocked URL' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

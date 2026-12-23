@@ -61,7 +61,11 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { error: createErr } = await supabase.auth.admin.createUser({
+    // The account this request may touch: one it just created, or an existing
+    // one whose email was never confirmed. Never any other account.
+    let pendingUserId: string | null = null
+
+    const { data: created, error: createErr } = await supabase.auth.admin.createUser({
       email,
       password,
       email_confirm: false,
@@ -72,7 +76,7 @@ Deno.serve(async (req) => {
       const msg = (createErr.message || '').toLowerCase()
       // If user already exists, allow resend ONLY if they're still unconfirmed.
       if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
-        const { data: list } = await supabase.auth.admin.listUsers()
+        const { data: list } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 })
         const existing = list?.users?.find((u) => (u.email || '').toLowerCase() === email)
         if (existing?.email_confirmed_at) {
           // Return 200 with an error field so the client-side invoke() surfaces
@@ -82,10 +86,10 @@ Deno.serve(async (req) => {
             { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
           )
         }
-        // Unconfirmed — update password and continue to send a new OTP
-        if (existing) {
-          await supabase.auth.admin.updateUserById(existing.id, { password })
-        }
+        // Unconfirmed — send a new code. The password is NOT changed here:
+        // whoever enters the code chooses it (verify-signup-otp), so a
+        // stranger can't set the password of a half-finished account.
+        if (existing) pendingUserId = existing.id
       } else {
         console.error('createUser failed', createErr)
         // Deliberately generic: never reveal whether a password was too common.
@@ -98,8 +102,14 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Ensure profile flag is false
-    await supabase.from('profiles').update({ email_verified: false }).eq('username', username)
+    else {
+      pendingUserId = created?.user?.id ?? null
+    }
+
+    // Ensure profile flag is false — only for the unconfirmed account above.
+    if (pendingUserId) {
+      await supabase.from('profiles').update({ email_verified: false }).eq('user_id', pendingUserId)
+    }
   }
 
   // Rate limit: one send per 30s per email

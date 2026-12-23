@@ -269,7 +269,7 @@ const Auth = () => {
     }
     setLoading(true);
     const { data, error } = await supabase.functions.invoke("verify-signup-otp", {
-      body: { email: otpStep.email, code: otpValue },
+      body: { email: otpStep.email, code: otpValue, password: otpStep.password },
     });
 
     if (error || (data && (data as { error?: string }).error)) {

@@ -3,6 +3,7 @@
 // email via send-transactional-email.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { getCallerId, isBackendCall } from '../_shared/caller.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -40,8 +41,18 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { reportId } = await req.json()
-    if (!reportId) {
+    // Only the person who made the report (or this project's backend) may send its notice.
+    const backendCall = isBackendCall(req)
+    const callerId = backendCall ? null : await getCallerId(req)
+    if (!backendCall && !callerId) {
+      return new Response(JSON.stringify({ error: 'Sign in required' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    const { reportId } = await req.json().catch(() => ({}))
+    if (typeof reportId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId)) {
       return new Response(JSON.stringify({ error: 'reportId required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -55,7 +66,12 @@ Deno.serve(async (req) => {
       .select('*')
       .eq('id', reportId)
       .maybeSingle()
-    if (rErr || !report) throw new Error(rErr?.message || 'report not found')
+    if (rErr || !report || (!backendCall && report.reporter_id !== callerId)) {
+      return new Response(JSON.stringify({ error: 'Report not found' }), {
+        status: 404,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     // Fetch reporter profile
     const { data: reporterProfile } = await supabase

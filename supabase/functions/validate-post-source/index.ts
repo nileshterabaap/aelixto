@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.38.4";
 
 import { checkInstagramSource, clearRestoredSourceAlerts } from "../_shared/sourceAvailability.ts";
+import { safeFetch } from "../_shared/safeFetch.ts";
 import { callerClient, getCallerId, isBackendCall } from "../_shared/caller.ts";
 
 // Someone who does not own a post can ask for a re-check only this often.
@@ -44,7 +45,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, ms = 8000) 
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: ctrl.signal, redirect: "follow" });
+    return await safeFetch(url, { ...init, signal: ctrl.signal, redirect: "follow" });
   } finally {
     clearTimeout(t);
   }
