@@ -1,4 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { hostMatches, safeFetch } from '../_shared/safeFetch.ts';
+import { isBackendCall } from '../_shared/caller.ts';
+
+// The only sites this job refreshes pictures for.
+const SOURCE_HOSTS = ['instagram.com', 'facebook.com', 'fb.watch', 'fb.me'];
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +28,7 @@ async function storeThumbnailPermanently(supabase: any, postId: string, imageUrl
   try {
     console.log(`[backfill] Downloading: ${imageUrl.substring(0, 80)}...`);
     
-    const imageResponse = await fetch(imageUrl, {
+    const imageResponse = await safeFetch(imageUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
         'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
@@ -103,6 +108,14 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // A maintenance job: only this project's own backend may start it.
+  if (!isBackendCall(req)) {
+    return new Response(JSON.stringify({ error: 'Not allowed' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -133,8 +146,8 @@ Deno.serve(async (req) => {
     for (const post of posts) {
       const url = post.media_url;
       
-      if (!url) {
-        console.log(`[backfill] No URL for post ${post.id}`);
+      if (!url || !hostMatches(url, SOURCE_HOSTS)) {
+        console.log(`[backfill] No usable URL for post ${post.id}`);
         failed++;
         continue;
       }

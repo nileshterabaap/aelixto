@@ -1,4 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { assertPublicUrl, BlockedUrlError, safeFetch } from '../_shared/safeFetch.ts';
+import { getCallerId, isBackendCall } from '../_shared/caller.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -231,7 +233,7 @@ async function fetchMediumRssPreview(targetUrl: string): Promise<{ title: string
   if (!info) return null;
 
   try {
-    const res = await fetch(info.feedUrl, {
+    const res = await safeFetch(info.feedUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0',
         'Accept': 'application/rss+xml,text/xml;q=0.9,*/*;q=0.8',
@@ -274,7 +276,7 @@ async function resolveRedditCanonicalUrl(targetUrl: string): Promise<string> {
     const parsed = new URL(targetUrl);
     const isShortShare = /^www\.reddit\.com$/i.test(parsed.hostname) && /^\/r\/[^/]+\/s\/[^/]+\/?$/i.test(parsed.pathname);
     if (!isShortShare) return targetUrl;
-    const res = await fetch(`https://reddit.com${parsed.pathname}${parsed.search}`, {
+    const res = await safeFetch(`https://reddit.com${parsed.pathname}${parsed.search}`, {
       method: 'GET',
       redirect: 'manual',
       headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15' },
@@ -288,7 +290,7 @@ async function resolveRedditCanonicalUrl(targetUrl: string): Promise<string> {
 
 async function fetchRedditOembed(targetUrl: string): Promise<{ title: string | null; description: string | null } | null> {
   try {
-    const res = await fetch(`https://www.reddit.com/oembed?url=${encodeURIComponent(targetUrl)}`, {
+    const res = await safeFetch(`https://www.reddit.com/oembed?url=${encodeURIComponent(targetUrl)}`, {
       headers: { 'User-Agent': 'Aelixto/1.0', 'Accept': 'application/json' },
     });
     if (!res.ok) return null;
@@ -467,7 +469,7 @@ async function scrapeFacebookPlugin(url: string, fallbackUrl?: string): Promise<
 
   for (const pluginUrl of endpoints) {
     try {
-      const response = await fetch(pluginUrl, {
+      const response = await safeFetch(pluginUrl, {
         redirect: 'follow',
         headers: {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -545,9 +547,17 @@ serve(async (req) => {
   }
 
   try {
-    const { url: targetUrl } = await req.json();
+    // Only signed-in people and this project's own backend may ask for a preview.
+    if (!isBackendCall(req) && !(await getCallerId(req))) {
+      return new Response(
+        JSON.stringify({ error: 'Sign in required' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
-    if (!targetUrl) {
+    const { url: targetUrl } = await req.json().catch(() => ({ url: null }));
+
+    if (!targetUrl || typeof targetUrl !== 'string' || targetUrl.length > 2048) {
       return new Response(
         JSON.stringify({ error: 'Missing url parameter' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -555,7 +565,10 @@ serve(async (req) => {
     }
 
     // SSRF Protection: Validate URL before fetching
-    if (!isValidExternalUrl(targetUrl)) {
+    // Public web addresses only; every later request re-checks each redirect too.
+    const isPublic = isValidExternalUrl(targetUrl) &&
+      await assertPublicUrl(targetUrl).then(() => true, () => false);
+    if (!isPublic) {
       return new Response(
         JSON.stringify({ error: 'Invalid or blocked URL' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -581,7 +594,7 @@ serve(async (req) => {
     if (urlLower.includes('spotify.com') || urlLower.includes('open.spotify.com')) {
       try {
         const oembedUrl = `https://open.spotify.com/oembed?url=${encodeURIComponent(targetUrl)}`;
-        const oembedRes = await fetch(oembedUrl);
+        const oembedRes = await safeFetch(oembedUrl);
         if (oembedRes.ok) {
           const oembed = await oembedRes.json();
           console.log('[fetch-og] Spotify oEmbed success:', oembed.thumbnail_url?.substring(0, 60));
@@ -604,7 +617,7 @@ serve(async (req) => {
       let facebookUrl = targetUrl;
       if (urlLower.includes('/share/') || urlLower.includes('fb.watch') || urlLower.includes('fb.me')) {
         try {
-          const expanded = await fetch(targetUrl, {
+          const expanded = await safeFetch(targetUrl, {
             method: 'GET',
             redirect: 'follow',
             headers: { 'User-Agent': 'facebookexternalhit/1.1 (+https://www.facebook.com/externalhit_uatext.php)' },
@@ -634,7 +647,7 @@ serve(async (req) => {
       let expandedUrl = targetUrl;
       if (urlLower.includes('pin.it')) {
         try {
-          const expandRes = await fetch(targetUrl, { method: 'HEAD', redirect: 'follow' });
+          const expandRes = await safeFetch(targetUrl, { method: 'HEAD', redirect: 'follow' });
           expandedUrl = expandRes.url;
           console.log('[fetch-og] Pinterest expanded URL:', expandedUrl);
         } catch (e) {
@@ -666,7 +679,7 @@ serve(async (req) => {
 
         console.log('[fetch-og] Trying Reddit JSON:', jsonUrl);
 
-        const redditRes = await fetch(jsonUrl, {
+        const redditRes = await safeFetch(jsonUrl, {
           headers: { 
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
             'Accept': 'application/json',
@@ -743,7 +756,7 @@ serve(async (req) => {
           // Use Twitter's syndication API
           const syndicationUrl = `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&token=0`;
           
-          const twitterRes = await fetch(syndicationUrl, {
+          const twitterRes = await safeFetch(syndicationUrl, {
             headers: { 'User-Agent': 'Mozilla/5.0' }
           });
           
@@ -804,7 +817,7 @@ serve(async (req) => {
     let response: Response | null = null;
     for (const ua of fallbackUAs) {
       try {
-        const r = await fetch(targetUrl, { headers: buildHeaders(ua), redirect: 'follow' });
+        const r = await safeFetch(targetUrl, { headers: buildHeaders(ua), redirect: 'follow' });
         if (r.ok) { response = r; console.log('[fetch-og] Success with UA:', ua); break; }
         console.log('[fetch-og] UA failed:', ua, r.status);
         response = r;
@@ -816,7 +829,7 @@ serve(async (req) => {
     // Last-resort: r.jina.ai proxy (returns markdown but contains title/image refs)
     if (!response || !response.ok) {
       try {
-        const jina = await fetch(`https://r.jina.ai/${targetUrl}`, {
+        const jina = await safeFetch(`https://r.jina.ai/${targetUrl}`, {
           headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'text/html,*/*' },
           redirect: 'follow',
         });
@@ -832,7 +845,7 @@ serve(async (req) => {
       if (fcKey) {
         try {
           console.log('[fetch-og] Trying Firecrawl fallback');
-          const fc = await fetch('https://api.firecrawl.dev/v2/scrape', {
+          const fc = await safeFetch('https://api.firecrawl.dev/v2/scrape', {
             method: 'POST',
             headers: {
               'Authorization': `Bearer ${fcKey}`,
@@ -870,7 +883,7 @@ serve(async (req) => {
     }
 
     if (!response) {
-      response = await fetch(targetUrl, {
+      response = await safeFetch(targetUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
       },
@@ -948,6 +961,12 @@ serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid or blocked URL' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     console.error('[fetch-og] Error:', error);
     return new Response(
       JSON.stringify({ error: 'Failed to fetch Open Graph data' }),

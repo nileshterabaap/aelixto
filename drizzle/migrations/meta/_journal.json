@@ -92,6 +92,13 @@
       "when": 1797982157508,
       "tag": "0012_close_private_access_gaps",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797985518058,
+      "tag": "0013_close_email_lookup_by_username",
+      "breakpoints": true
     }
   ]
 }

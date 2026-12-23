@@ -49,3 +49,5 @@ project_id = "hhotresssetunubidrth"
     verify_jwt = false
   [functions.reset-password]
     verify_jwt = false
+  [functions.username-sign-in]
+    verify_jwt = false

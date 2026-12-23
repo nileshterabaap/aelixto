@@ -15,6 +15,7 @@ import { ArrowLeft } from "lucide-react";
 import { getActiveUserId } from "@/lib/accountSwitcher";
 import { signInFailureMessage, usernameNotFoundMessage, type SignInMethod } from "@/lib/signInError";
 import { isValidUsername, USERNAME_RULE_HINT } from "@/lib/usernameRules";
+import { requestResetForUsername, signInWithUsername } from "@/lib/usernameAuth";
 
 const nativeLovableAuth = createLovableAuth({
   oauthBrokerUrl: "https://aelixto.com/~oauth/initiate",
@@ -132,27 +133,44 @@ const Auth = () => {
     const identifier = (formData.get("signin-identifier") as string)?.trim();
     const password = formData.get("signin-password") as string;
 
-    // Resolve username -> email if the identifier is not an email
+    // A username is signed in by the server, which never reveals the email behind it.
     let email = identifier;
-    const viaUsername = !identifier.includes("@");
+    const viaUsername = !identifier.includes("@") || identifier.startsWith("@");
+    let signInData: { user: User | null } = { user: null };
+    let error: { message: string } | null = null;
+    let method: SignInMethod = null;
     if (viaUsername) {
       const handle = identifier.startsWith("@") ? identifier.slice(1) : identifier;
-      const { data: resolved, error: rpcError } = await supabase.rpc("get_email_for_username", {
-        _username: handle,
-      });
-      if (rpcError || !resolved) {
+      const result = await signInWithUsername(handle, password);
+      if (result.status === "not_found") {
         setLoading(false);
         toast({ ...usernameNotFoundMessage(handle), variant: "destructive" });
         return;
       }
-      email = resolved as string;
+      if (result.status === "ok") {
+        const { data, error: sessionError } = await supabase.auth.setSession({
+          access_token: result.access_token,
+          refresh_token: result.refresh_token,
+        });
+        signInData = { user: data.user };
+        error = sessionError;
+      } else if (result.status === "wrong_password") {
+        method = result.method;
+        error = { message: "Invalid login credentials" };
+      } else if (result.status === "unconfirmed") {
+        email = result.email;
+        error = { message: "Email not confirmed" };
+      } else {
+        error = { message: "Couldn't sign you in right now. Please try again." };
+      }
+    } else {
+      const res = await supabase.auth.signInWithPassword({ email, password });
+      signInData = { user: res.data.user };
+      error = res.error;
     }
 
-    const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
-
     // Only after a failure: find out which part was wrong.
-    let method: SignInMethod = null;
-    if (error) {
+    if (error && !viaUsername) {
       const m = error.message.toLowerCase();
       if (m.includes("invalid login credentials") || m.includes("invalid_credentials")) {
         try {
@@ -301,16 +319,26 @@ const Auth = () => {
     let email = identifier.trim();
     if (email && !email.includes("@")) {
       const handle = email.startsWith("@") ? email.slice(1) : email;
-      const { data: resolved } = await supabase.rpc("get_email_for_username", { _username: handle });
-      if (!resolved) {
+      setLoading(true);
+      const result = await requestResetForUsername(
+        handle,
+        `${Capacitor.isNativePlatform() ? "https://aelixto.com" : window.location.origin}/reset-password`,
+      );
+      setLoading(false);
+      if (result === "ok") {
+        toast({ title: "Check your email", description: "We sent you a password reset link." });
+      } else if (result === "not_found") {
         toast({
           title: "Account not found",
           description: "We couldn't find an account for that username.",
           variant: "destructive",
         });
-        return;
+      } else if (result === "rate_limited") {
+        toast({ title: "Too many requests", description: "Please wait a while before asking for another reset link.", variant: "destructive" });
+      } else {
+        toast({ title: "Error", description: "Couldn't send the reset link right now. Please try again.", variant: "destructive" });
       }
-      email = resolved as string;
+      return;
     }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
