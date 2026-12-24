@@ -36,19 +36,7 @@ export interface OtherParticipantStatus {
 
 export const useMessages = (conversationId: string | null) => {
   const { user } = useSession();
-  const cacheKey = conversationId ? `aelixto-messages-${conversationId}` : null;
-
-  const readCache = (): Message[] => {
-    if (!cacheKey || typeof window === 'undefined') return [];
-    try {
-      const raw = window.localStorage.getItem(cacheKey);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.filter((m: Message) => !m.status) : [];
-    } catch {
-      return [];
-    }
-  };
+  const cacheKey = conversationId && user ? `aelixto-messages-${user.id}-${conversationId}` : null;
 
   const writeCache = (list: Message[]) => {
     if (!cacheKey) return;
@@ -60,7 +48,9 @@ export const useMessages = (conversationId: string | null) => {
     } catch { /* ignore */ }
   };
 
-  const [messages, setMessages] = useState<Message[]>(readCache);
+  // Confirm visibility with the server before showing saved history: it may
+  // have been deleted for this person on another device since the last visit.
+  const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(messages.length === 0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [otherStatus, setOtherStatus] = useState<OtherParticipantStatus | null>(null);
@@ -167,9 +157,8 @@ export const useMessages = (conversationId: string | null) => {
     }
     const pendingList = Array.from(pendingRef.current.values());
 
-    // Seed from cache for instant render
-    const cached = readCache();
-    const seeded = mergeWithPending(cached, pendingList).list;
+    // Pending sends may show instantly; saved history waits for the access check.
+    const seeded = pendingList;
     if (seeded.length > 0) {
       setMessages(seeded);
       setLoading(false);
@@ -268,7 +257,13 @@ export const useMessages = (conversationId: string | null) => {
           filter: `conversation_id=eq.${conversationId}`,
         },
         (payload) => {
-          const row = payload.new as { user_id: string; last_read_at: string | null; last_delivered_at: string | null };
+          const row = payload.new as { user_id: string; last_read_at: string | null; last_delivered_at: string | null; deleted_at?: string | null };
+          const old = payload.old as { deleted_at?: string | null };
+          if (row.user_id === user.id && row.deleted_at && row.deleted_at !== old.deleted_at) {
+            setMessages(Array.from(pendingRef.current.values()));
+            fetchGeneration.current += 1;
+            void fetchMessages(0, fetchGeneration.current);
+          }
           if (row.user_id !== user.id) {
             setOtherStatus({
               user_id: row.user_id,

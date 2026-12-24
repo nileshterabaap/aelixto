@@ -57,3 +57,8 @@
 - [x] Start mounted embed downloads ahead of Home and ordinary grid scrolling; preserve X/Threads block navigation. Browser checked off-screen downloads on Home and inside the grid scroller with intercepted players.
 - [x] Keep visible neighbouring posts intact when another player starts; native pause, visible X preservation and off-screen suspension passed browser checks; 20 regression tests and platform guard pass.
 - [ ] Confirm real iPhone/Android playback and loading speed (requires rebuilt phone apps).
+
+## Agreed chat deletion and security decisions
+- [x] Make chat deletion private to the deleting person, including shared-chat preservation during account deletion.
+- [x] Verify username/password sign-in remains available, preserve helpful email errors, and update only the selected findings: 42 fixed, 4 accepted, 4 locked warnings remain active.
+- [x] Verify chat isolation and new-message return with rollback-only database tests; signed-in browser deletion and reload pass with intercepted writes; platform guard unchanged; independent review clean. Full password sign-in and account deletion not exercised on real accounts.

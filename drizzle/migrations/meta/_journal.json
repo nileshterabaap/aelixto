@@ -113,6 +113,13 @@
       "when": 1798054537557,
       "tag": "0015_tighten_private_lookups_and_deactivation",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798071476208,
+      "tag": "0016_delete_chats_only_for_self",
+      "breakpoints": true
     }
   ]
 }

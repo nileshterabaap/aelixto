@@ -246,6 +246,7 @@ export type Database = {
       conversation_participants: {
         Row: {
           conversation_id: string
+          deleted_at: string | null
           id: string
           joined_at: string
           last_delivered_at: string | null
@@ -257,6 +258,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           conversation_id: string
+          deleted_at?: string | null
           id?: string
           joined_at?: string
           last_delivered_at?: string | null
@@ -267,6 +269,7 @@ export type Database = {
         }
         Update: {
           conversation_id?: string
+          deleted_at?: string | null
           id?: string
           joined_at?: string
           last_delivered_at?: string | null

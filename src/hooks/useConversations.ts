@@ -328,18 +328,22 @@ export const useConversations = () => {
       return next;
     });
 
-    const { error } = await supabase.rpc('delete_conversation', {
+    // Discard any older fetch that could put the just-deleted row back.
+    fetchGen.current += 1;
+    inFlight.current = null;
+    const { data, error } = await supabase.rpc('delete_conversation', {
       _conversation_id: conversationId,
     });
 
-    if (error) {
+    if (error || data !== true) {
       console.error('Error deleting conversation:', error);
       fetchConversations();
-      throw error;
+      throw error ?? new Error('Could not delete chat');
     }
 
     try {
       window.localStorage.removeItem(`aelixto-messages-${conversationId}`);
+      window.localStorage.removeItem(`aelixto-messages-${user?.id}-${conversationId}`);
     } catch {
       /* ignore */
     }

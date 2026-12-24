@@ -304,8 +304,8 @@ const Messages = () => {
               Delete chat?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes the conversation and all its messages for both of you. This
-              can't be undone.
+              This deletes the chat history only for you. The other person keeps
+              their copy. New messages can bring the chat back, but not your deleted history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

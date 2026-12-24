@@ -2,6 +2,7 @@
 // created: posts, likes, comments, follows, chats, uploaded photos, device
 // registrations, and finally the sign-in account itself.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { removeAccountChats } from "./removeAccountChats.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -126,21 +127,9 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 2. Chats the person was in (messages and participants go with them).
-  const { data: parts, error: partsErr } = await admin
-    .from("conversation_participants")
-    .select("conversation_id")
-    .eq("user_id", uid);
-  if (partsErr) return fail("load chats", partsErr);
-  const convIds = [...new Set((parts || []).map((p) => p.conversation_id))];
-  for (let i = 0; i < convIds.length; i += 200) {
-    const { error } = await admin.from("conversations").delete().in("id", convIds.slice(i, i + 200));
-    if (error) return fail("delete chats", error);
-  }
-  {
-    const { error } = await admin.from("messages").delete().eq("sender_id", uid);
-    if (error) return fail("delete messages", error);
-  }
+  // 2. Remove only this person's content and membership, never shared chats.
+  const chatsError = await removeAccountChats(admin, uid);
+  if (chatsError) return fail("remove own chat data", chatsError);
 
   // 3. Collections and their items.
   const { data: cols, error: colsErr } = await admin.from("collections").select("id").eq("user_id", uid);
